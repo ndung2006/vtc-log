@@ -4,18 +4,30 @@
 Chạy: python3 scripts/test_pipeline.py
 In PASS/FAIL từng mục; exit code khác 0 nếu có mục FAIL.
 """
+import importlib.util
+import json
 import os
 import re
+import subprocess
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
-from datetime import date
+from datetime import date, datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import export_logs
 import manifest as manifest_mod
 import pack_agent_archives
 import simulate_logs
+import watchdog
+
+
+def load_module(name, rel_path):
+    spec = importlib.util.spec_from_file_location(
+        name, os.path.join(REPO, rel_path))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = []
@@ -147,6 +159,213 @@ def main():
             out_dir, user="test")
         check("export tim duoc trong archives agent .gz",
               record_gz["hits"] >= 1, f"{record_gz['hits']} dong khop")
+
+        # 10. Watchdog luat 11/12: im lang bi bat, tuoi khong bao, chong spam,
+        #     hoi phuc co tin, dia day theo nguong 80/90.
+        wd_dir = os.path.join(tmp, "watchdog")
+        wd_raw = os.path.join(wd_dir, "raw")
+        os.makedirs(os.path.join(wd_raw, "2026", "12", "19"))
+        inv_path = os.path.join(wd_dir, "thiet-bi.csv")
+        with open(inv_path, "w", encoding="utf-8") as fh:
+            fh.write("device_id,ten,ip,vung_mang,cach_thu,uu_tien,"
+                     "nguong_im_lang_phut,trang_thai\n")
+            fh.write("fortigate-100d,FortiGate,10.0.2.1,bien,syslog-tcp,1,15,dang-thu\n")
+            fh.write("openvpn,OpenVPN,10.0.2.2,bien,syslog-tcp,1,15,dang-thu\n")
+            fh.write("winxp-upc,XP cu,10.0.7.20,uplink,syslog-tcp,2,0,dang-thu\n")
+        now = datetime(2026, 12, 19, 12, 0, tzinfo=timezone.utc)
+        fresh = os.path.join(wd_raw, "2026", "12", "19", "fortigate-100d.log")
+        stale = os.path.join(wd_raw, "2026", "12", "19", "openvpn.log")
+        open(fresh, "w").write("x\n")
+        open(stale, "w").write("x\n")
+        os.utime(fresh, (now.timestamp() - 60, now.timestamp() - 60))
+        os.utime(stale, (now.timestamp() - 3600, now.timestamp() - 3600))
+        state_path = os.path.join(wd_dir, "state.json")
+
+        class FakeUsage:
+            def __init__(self, percent):
+                self.total = 1000
+                self.used = int(percent * 10)
+        alerts1 = watchdog.run_watchdog(
+            inv_path, wd_raw, state_path, ["/raw"], now=now,
+            usage_fn=lambda _p: FakeUsage(85))
+        firing = {(a["rule_id"], a["device_id"]) for a in alerts1
+                  if a["status"] == "firing"}
+        check("watchdog: nguon im lang + dia 85% bi bat, nguon tuoi khong bao",
+              firing == {(100011, "openvpn"), (100012, "/raw")},
+              f"{sorted(firing)}")
+        alerts2 = watchdog.run_watchdog(
+            inv_path, wd_raw, state_path, ["/raw"], now=now,
+            usage_fn=lambda _p: FakeUsage(85))
+        check("watchdog: khong bao lap lan hai (chong spam)", alerts2 == [])
+        os.utime(stale, (now.timestamp(), now.timestamp()))
+        alerts3 = watchdog.run_watchdog(
+            inv_path, wd_raw, state_path, ["/raw"], now=now,
+            usage_fn=lambda _p: FakeUsage(50))
+        recovered = {(a["rule_id"], a["device_id"]) for a in alerts3
+                     if a["status"] == "recovered"}
+        check("watchdog: hoi phuc co tin (nguon + dia)",
+              recovered == {(100011, "openvpn"), (100012, "/raw")},
+              f"{sorted(recovered)}")
+
+        # 11. Alert-relay: sanitize loai IP/tai khoan/log goc, hang doi dia.
+        relay = load_module("relay", "config/alert-relay/relay.py")
+        dirty = {
+            "rule_name": "Dang nhap sai tu 10.0.9.50 user=admin",
+            "level": 10, "device": "fortigate-100d 192.168.1.1",
+            "time": "2026-12-19T12:00:00+07:00", "status": "firing",
+            "full_log": "raw secret log", "srcip": "10.0.9.50",
+            "user": "admin", "detail": {"ip": "10.0.0.1"},
+        }
+        clean = relay.sanitize_alert(dirty)
+        message = relay.format_message(clean)
+        check("relay sanitize: chi ten luat/muc/thiet bi/gio, IP+user bi loai",
+              set(clean) == {"rule_name", "level", "device", "time", "status"}
+              and clean["level"] == "Cao"
+              and "10.0.9.50" not in message and "192.168" not in message
+              and "admin" not in message and "secret" not in message,
+              message.replace("\n", " | "))
+        queue = relay.DiskQueue(os.path.join(tmp, "relay-queue"))
+        def fail_send(_text):
+            raise OSError("mat mang")
+        queued = relay.handle_alert(dirty, queue, send_fn=fail_send)
+        sent_texts = []
+        flushed = queue.flush(lambda t: sent_texts.append(t) or True)
+        check("relay hang doi dia: mat mang xep hang, co mang gui bu",
+              queued == "queued" and flushed == 1 and len(sent_texts) == 1
+              and queue.pending() == [])
+
+        # 12. custom-telegram phia manager chi trich truong duoc phep.
+        custom = load_module("custom_telegram",
+                             "config/wazuh/integrations/custom-telegram.py")
+        extracted = custom.extract_alert({
+            "timestamp": "2026-12-19T12:00:00+07:00",
+            "rule": {"id": "100001", "level": 10,
+                     "description": "Dang nhap sai lien tiep"},
+            "agent": {"name": "MSSQL01"},
+            "data": {"device_id": "openvpn", "srcip": "198.51.100.23",
+                     "user": "tran.b"},
+            "full_log": "raw log chua IP va user",
+        })
+        check("custom-telegram: trich dung truong, bo full_log/srcip/user",
+              extracted["device"] == "openvpn" and extracted["level"] == 10
+              and "full_log" not in extracted and "srcip" not in str(extracted)
+              and "tran.b" not in str(extracted))
+
+        # 13. Raw lifecycle: dry-run khong doi file, nen dung, xoa qua han
+        #     co manifest + audit, giu file trong han/chua manifest/hom nay.
+        lifecycle = load_module("raw_lifecycle", "scripts/raw-lifecycle.py")
+        lc_raw = os.path.join(tmp, "lc-raw")
+        lc_manifest = os.path.join(tmp, "lc-manifest")
+        os.makedirs(lc_manifest)
+        def lc_file(day, name, content="log line\n"):
+            path = os.path.join(lc_raw, *day.split("-"), name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as fh:
+                fh.write(content)
+            return path
+        today = date(2026, 12, 19)
+        yesterday_file = lc_file("2026-12-18", "fortigate-100d.log")
+        today_file = lc_file("2026-12-19", "fortigate-100d.log")
+        dry = lifecycle.run_close(lc_raw, today, apply=False)
+        check("lifecycle dry-run: co ke hoach nen, file khong doi",
+              any(a["action"] == "compress" for a in dry)
+              and os.path.isfile(yesterday_file)
+              and not os.path.isfile(yesterday_file + ".gz"))
+        lifecycle.run_close(lc_raw, today, apply=True)
+        import gzip as _gzip
+        with _gzip.open(yesterday_file + ".gz", "rt", encoding="utf-8") as fh:
+            content_ok = fh.read() == "log line\n"
+        check("lifecycle close: nen .gz dung noi dung, khong dung file hom nay",
+              content_ok and not os.path.isfile(yesterday_file)
+              and os.path.isfile(today_file))
+        expired = lc_file("2025-01-01", "openvpn.log.gz")
+        expired_no_manifest = lc_file("2025-01-02", "openvpn.log.gz")
+        with open(os.path.join(lc_manifest, "manifest-2025-01-01.json"),
+                  "w", encoding="utf-8") as fh:
+            fh.write("{}")
+        audit_path = os.path.join(tmp, "expire-audit.jsonl")
+        lifecycle.run_expire(lc_raw, lc_manifest, today, retention_days=365,
+                             apply=True, audit_path=audit_path)
+        audit_lines = open(audit_path, encoding="utf-8").read().strip().splitlines()
+        check("lifecycle expire: xoa qua han co manifest + audit, giu con lai",
+              not os.path.isfile(expired)
+              and os.path.isfile(expired_no_manifest)
+              and os.path.isfile(today_file)
+              and len(audit_lines) == 1
+              and json.loads(audit_lines[0])["action"] == "expire-delete")
+
+        # 14. ISM: JSON hop le, dry-run payload dung so ngay tu env.
+        apply_ism = load_module("apply_ism", "scripts/apply-ism.py")
+        payloads = dict(apply_ism.build_payloads(
+            {"RETENTION_ALERTS_DAYS": "90", "RETENTION_ARCHIVES_DAYS": "21"}))
+        def min_age(payload):
+            return payload["policy"]["states"][0]["transitions"][0][
+                "conditions"]["min_index_age"]
+        check("ISM policy: alerts 90d, archives theo env 21d, pattern dung",
+              min_age(payloads["vtc-alerts-retention"]) == "90d"
+              and min_age(payloads["vtc-archives-retention"]) == "21d"
+              and payloads["vtc-alerts-retention"]["policy"]["ism_template"][0]
+                  ["index_patterns"] == ["wazuh-alerts-*"])
+
+        # 15. Provision roles dry-run: nguoi-xem khong co archives.
+        provision = load_module("provision_roles", "scripts/provision-roles.py")
+        users = [{"username": "xem01", "role": "nguoi-xem"},
+                 {"username": "dt01", "role": "dieu-tra"}]
+        plan = {(m, p): payload for m, p, payload in provision.build_plan(users)}
+        xem_patterns = plan[("PUT", "/_plugins/_security/api/roles/nguoi-xem")][
+            "index_permissions"][0]["index_patterns"]
+        dt_patterns = plan[("PUT", "/_plugins/_security/api/roles/dieu-tra")][
+            "index_permissions"][0]["index_patterns"]
+        check("provision-roles: nguoi-xem chi alerts, dieu-tra them archives",
+              xem_patterns == ["wazuh-alerts-*"]
+              and "wazuh-archives-*" in dt_patterns
+              and ("PUT", "/_plugins/_security/api/internalusers/xem01") in plan)
+
+        # 16. Bootstrap host: bash -n + dry-run ra ke hoach day du.
+        boot = os.path.join(REPO, "scripts/bootstrap-host.sh")
+        syntax = subprocess.run(["bash", "-n", boot],
+                                capture_output=True, text=True)
+        dry_run = subprocess.run(["bash", boot, "--dry-run"],
+                                 capture_output=True, text=True)
+        check("bootstrap-host: bash -n OK, dry-run co sysctl/ssh/ufw/docker",
+              syntax.returncode == 0 and dry_run.returncode == 0
+              and "vm.max_map_count=262144" in dry_run.stdout
+              and "PermitRootLogin no" in dry_run.stdout
+              and "ufw allow" in dry_run.stdout
+              and "docker-ce" in dry_run.stdout)
+
+        # 17. Relay HTTP noi bo: POST /alert co bi mat dung/sai, healthz.
+        import threading
+        import urllib.error
+        import urllib.request
+        from http.server import ThreadingHTTPServer
+        relay.SHARED_SECRET = "test-secret"
+        http_queue = relay.DiskQueue(os.path.join(tmp, "relay-http-queue"))
+        server = ThreadingHTTPServer(
+            ("127.0.0.1", 0),
+            relay.make_handler(http_queue, send_fn=lambda _t: True))
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        port = server.server_address[1]
+        def post_alert(secret):
+            req = urllib.request.Request(
+                f"http://127.0.0.1:{port}/alert",
+                data=json.dumps(dirty).encode(),
+                headers={"Content-Type": "application/json",
+                         "X-Relay-Token": secret}, method="POST")
+            try:
+                with urllib.request.urlopen(req, timeout=5) as resp:
+                    return resp.status
+            except urllib.error.HTTPError as exc:
+                return exc.code
+        ok_status = post_alert("test-secret")
+        bad_status = post_alert("sai")
+        with urllib.request.urlopen(
+                f"http://127.0.0.1:{port}/healthz", timeout=5) as resp:
+            health_ok = resp.status == 200
+        server.shutdown()
+        relay.SHARED_SECRET = ""
+        check("relay HTTP: POST dung bi mat 202, sai 403, healthz OK",
+              ok_status == 202 and bad_status == 403 and health_ok)
 
     passed = sum(RESULTS)
     print(f"\nKet qua: {passed}/{len(RESULTS)} PASS")

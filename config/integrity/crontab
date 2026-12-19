@@ -1,3 +1,5 @@
 # Giờ Asia/Ho_Chi_Minh (đặt TZ cho container khi dựng thật).
 # 00:10 hằng ngày: đóng gói archives agent + manifest cho ngày hôm trước.
 10 0 * * * /usr/local/bin/run-daily.sh >> /manifest/integrity.log 2>&1
+# Watchdog luat 11/12 moi 5 phut: nguon im lang + o day, bao qua alert-relay.
+*/5 * * * * python3 /opt/vtc-log/scripts/watchdog.py --inventory /opt/vtc-log/inventory/thiet-bi.csv --raw-dir /raw --state-file /manifest/watchdog-state.json --paths /raw,/index --relay-url http://alert-relay:8080/alert >> /manifest/watchdog.log 2>&1

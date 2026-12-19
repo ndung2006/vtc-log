@@ -1,10 +1,16 @@
-# Hệ thống lưu log tập trung VTC Digital — khung repo (skeleton)
+# Hệ thống lưu log tập trung VTC Digital
 
 log ATTT for VTC Digital
 
-> Trạng thái: **khung cấu hình + test log giả lập offline** (dựng 19/12/2026).
-> Chưa phải hệ thống chạy thật: chưa dựng trên máy thật, chưa kiểm chứng tag/digest
-> image, chưa nối nguồn log thật. Việc còn lại ở GĐ0/GĐ1 xem cuối file này.
+> Trạng thái: **khung cấu hình + code GĐ1 chạy offline** (19/12/2026):
+> watchdog luật 11/12, alert-relay Telegram có lọc nội dung + hàng đợi đĩa,
+> vòng đời log gốc (nén/khóa bất biến/xóa hết hạn), policy ISM 90/30 ngày,
+> tạo 3 vai nội bộ, script chuẩn bị máy mới, CI trên GitHub.
+> Test offline 24/24 PASS (`python3 scripts/test_pipeline.py`).
+> Chưa phải hệ thống chạy thật: chưa dựng trên máy thật, chưa kiểm chứng
+> tag/digest image, chưa nối nguồn log thật, chưa chạy docker/Wazuh thật
+> (syslog-ng -s, wazuh-logtest, compose up, API indexer thật đều chờ máy mới).
+> Việc còn lại ở GĐ0/GĐ1 xem cuối file này.
 
 ## Kiến trúc
 
@@ -60,14 +66,20 @@ docker-compose.yml            log-hn-01: syslog-ng, snmptrapd, wazuh.manager/ind
 config/syslog-ng/             thu nhận, ghi raw, envelope, forward có disk-buffer
 config/wazuh/decoders/        decoder envelope VTC + FortiGate + OpenVPN mẫu
 config/wazuh/rules/           khung 12 luật cảnh báo (id 100000+)
+config/wazuh/integrations/    custom-telegram.py: integratord -> alert-relay
+config/wazuh/ism/             policy ISM xóa alerts 90 ngày, archives 30 ngày
 config/wazuh/manager-ossec-fragment.xml   đoạn ossec.conf cần merge vào manager
 config/snmptrapd/             nhận trap, handler chuyển thành syslog vào syslog-ng
 config/nginx/                 reverse proxy HTTPS dashboard + allowlist quản trị
 config/integrity/             container cron chạy manifest hằng ngày
-config/alert-relay/           gửi cảnh báo Telegram (egress duy nhất)
+config/alert-relay/           nhận cảnh báo HTTP nội bộ, lọc nội dung, hàng
+                              đợi đĩa, gửi Telegram (egress duy nhất)
 inventory/thiet-bi.csv        danh mục nguồn log (IP hiện là placeholder!)
 scripts/                      giả lập log, manifest, đóng gói archives agent,
-                              xuất log điều tra, test pipeline offline
+                              xuất log điều tra, watchdog luật 11/12, vòng đời
+                              log gốc, áp ISM, tạo vai nội bộ, chuẩn bị máy
+                              mới (bootstrap-host.sh), test pipeline offline
+.github/workflows/ci.yml      CI: test offline + kiểm tra YAML/XML/CSV/shell
 collector-kh/                 compose + syslog-ng cho trạm Khánh Hòa
 docs/quy-trinh.md             3 quy trình vận hành + việc ngày/tuần/tháng
 docs/phan-quyen-dang-nhap.md  giao diện quản lý, đăng nhập, ma trận 3 vai
@@ -82,8 +94,48 @@ python3 scripts/test_pipeline.py
 Test sinh log giả lập FortiGate/OpenVPN/Windows/NMX/Electra X2/ProView/SNMP vào
 thư mục tạm, kiểm tra envelope giữ IP nguồn/thiết bị, regex decoder khớp mẫu,
 luật đăng nhập sai ≥5 lần/5 phút kích hoạt, manifest tạo + verify OK, sửa 1 byte
-thì verify FAIL, đóng gói archives agent, xuất log tìm thấy IP mẫu.
+thì verify FAIL, đóng gói archives agent, xuất log tìm thấy IP mẫu, watchdog
+nguồn im lặng/ổ đầy + chống spam + hồi phục, relay lọc IP/tài khoản khỏi tin
+Telegram + hàng đợi đĩa + HTTP nội bộ, vòng đời log gốc, ISM, vai nội bộ,
+bootstrap dry-run.
 Sinh log mẫu để xem tay: `python3 scripts/simulate_logs.py --out /tmp/raw-test`.
+
+## Code GĐ1 chạy thế nào
+
+Mọi script mặc định an toàn: dry-run hoặc chỉ đọc, thêm cờ mới thực thi thật.
+
+```
+# Chuẩn bị máy mới: xem kế hoạch trước, chạy thật bằng sudo + --apply
+bash scripts/bootstrap-host.sh --dry-run
+sudo bash scripts/bootstrap-host.sh --apply --ntp-server <NTP Headend> \
+    --admin-cidr 10.0.9.0/24 --source-cidr <dải nguồn log>
+
+# Watchdog luật 11/12 (cron 5 phút trong container integrity đã khai sẵn;
+# nguồn chỉ giám sát khi inventory trang_thai=dang-thu, ngưỡng riêng từng nguồn)
+python3 scripts/watchdog.py --inventory inventory/thiet-bi.csv \
+    --raw-dir /data/raw --state-file /data/manifest/watchdog-state.json \
+    --paths /data/raw,/data/index --relay-url http://alert-relay:8080/alert
+
+# Vòng đời log gốc trên host: 00:05 đóng/nén/khóa bất biến ngày hôm trước
+# (trước manifest 00:10), xóa hết hạn chạy hằng tuần. Mặc định dry-run.
+sudo python3 scripts/raw-lifecycle.py close --raw /data/raw \
+    --apply --apply-immutable
+sudo python3 scripts/raw-lifecycle.py expire --raw /data/raw \
+    --manifest-dir /data/manifest --retention-days 365 \
+    --audit /data/manifest/raw-expire-audit.jsonl --apply --apply-immutable
+
+# ISM + vai nội bộ: chạy trong mạng core (indexer 9200 không publish ra host).
+# Mặc định dry-run in payload; --apply mới gọi API thật.
+docker compose exec integrity python3 /opt/vtc-log/scripts/apply-ism.py
+docker compose exec integrity python3 /opt/vtc-log/scripts/apply-ism.py --apply
+docker compose exec integrity python3 /opt/vtc-log/scripts/provision-roles.py \
+    --users /opt/vtc-log/inventory/users.csv --apply
+```
+
+Alert-relay nhận cảnh báo qua `POST http://alert-relay:8080/alert` trong mạng
+core (manager qua `custom-telegram.py`, watchdog POST trực tiếp), lọc chỉ còn
+tên luật/mức/thiết bị/thời gian rồi gửi Telegram; mất mạng thì xếp hàng đợi
+đĩa gửi bù. Chi tiết: `config/alert-relay/README.md`.
 
 ## Dựng lại từ đầu trên log-hn-01 (GĐ1, máy mới riêng trong VLAN quản trị)
 
@@ -155,7 +207,14 @@ GĐ1 (lát cắt dọc trên máy thật):
       trong VLAN quản trị; chỉnh các biến thông số máy trong `.env` theo cấu
       hình thật khi bàn giao.
 - [ ] Kiểm chứng tag + ghim digest mọi image; sinh cert; dựng compose thật.
-- [ ] Nối 3 nguồn đầu (FortiGate, OpenVPN, 2 máy chủ), 3 luật đầu, Telegram relay.
+- [ ] Nối 3 nguồn đầu (FortiGate, OpenVPN, 2 máy chủ), 3 luật đầu; kiểm chứng
+      đường cảnh báo manager -> custom-telegram -> alert-relay -> Telegram
+      trên stack thật (code + test offline đã xong).
+- [ ] Áp ISM (`apply-ism.py --apply`) và tạo vai/tài khoản nội bộ
+      (`provision-roles.py --apply`) trên indexer thật; kiểm chứng từng vai
+      bằng tài khoản thử, đổi mật khẩu khởi tạo.
+- [ ] Đặt cron host cho raw-lifecycle (00:05 close, hằng tuần expire) và
+      xác nhận watchdog trong integrity báo đúng nguồn thật.
 - [ ] Kiểm chứng cú pháp syslog-ng.conf, decoder/rules bằng wazuh-logtest trên
       manager thật; chỉnh ossec.conf fragment theo phiên bản Wazuh đã ghim.
 - [ ] Diễn tập khôi phục từ repo + sao lưu trên máy thử (mục tiêu ≤ 4 giờ).

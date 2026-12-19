@@ -58,14 +58,17 @@
     <ssl_auto_negotiate>no</ssl_auto_negotiate>
   </auth>
 
-  <!-- Cảnh báo ra Telegram qua alert-relay: integratord gọi script tùy biến
-       trên manager, script chỉ chuyển tiếp tên luật/mức/thiết bị/thời gian
-       sang container alert-relay (container duy nhất được egress
-       api.telegram.org). Không gửi log gốc/IP nội bộ/tên tài khoản ra ngoài.
-       Cách nối manager -> relay (HTTP nội bộ hay file dùng chung) chốt ở GĐ1;
-       khung script ở config/alert-relay/. -->
+  <!-- Cảnh báo ra Telegram qua alert-relay (chốt GĐ1: HTTP nội bộ mạng core).
+       integratord gọi /var/ossec/integrations/custom-telegram.py (gắn từ
+       config/wazuh/integrations/ trong compose), script chỉ trích tên
+       luật/mức/thiết bị/thời gian rồi POST http://alert-relay:8080/alert;
+       alert-relay là container duy nhất egress api.telegram.org và lọc
+       thêm một lớp (không log gốc/IP nội bộ/tên tài khoản ra ngoài).
+       Bí mật dùng chung: biến RELAY_SHARED_SECRET trong .env, manager nhận
+       qua environment trong compose — kiểm chứng integratord truyền
+       environment cho script con trên manager thật ở GĐ1. -->
   <integration>
-    <name>custom-telegram-relay</name>
+    <name>custom-telegram</name>
     <level>7</level>
     <alert_format>json</alert_format>
   </integration>

@@ -85,6 +85,9 @@ services:
       SSL_KEY: /etc/ssl/filebeat.key
       API_USERNAME: wazuh-wui
       API_PASSWORD: ${WAZUH_API_PASSWORD}
+      # custom-telegram.py POST canh bao sang alert-relay (mang core)
+      RELAY_URL: http://alert-relay:8080/alert
+      RELAY_SHARED_SECRET: ${RELAY_SHARED_SECRET:-}
     ports:
       # Agent Windows/Linux/NMX. API 55000 không publish.
       - "1514:1514/udp"
@@ -96,6 +99,7 @@ services:
       - wazuh-queue:/var/ossec/queue
       - ./config/wazuh/decoders:/var/ossec/etc/decoders:ro
       - ./config/wazuh/rules:/var/ossec/etc/rules:ro
+      - ./config/wazuh/integrations:/var/ossec/integrations:ro
       - ${CERTS_DIR:-/data/certs}/wazuh:/etc/ssl:ro
     networks: [ingest, core]
     depends_on:
@@ -212,11 +216,22 @@ services:
     logging: *default-logging
     environment:
       RETENTION_RAW_DAYS: ${RETENTION_RAW_DAYS:-365}
+      RETENTION_ALERTS_DAYS: ${RETENTION_ALERTS_DAYS:-90}
+      RETENTION_ARCHIVES_DAYS: ${RETENTION_ARCHIVES_DAYS:-30}
+      # apply-ism.py / provision-roles.py chay trong container nay (mang core,
+      # indexer 9200 khong publish ra host)
+      INDEXER_URL: https://wazuh.indexer:9200
+      INDEXER_USERNAME: admin
+      INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD}
+      RELAY_SHARED_SECRET: ${RELAY_SHARED_SECRET:-}
     volumes:
       - ${RAW_DIR:-/data/raw}:/raw
       - ${MANIFEST_DIR:-/data/manifest}:/manifest
       - ${WAZUH_LOGS_DIR:-/data/wazuh/logs}:/wazuh-logs:ro
+      - ${INDEX_DIR:-/data/index}:/index:ro
       - ./scripts:/opt/vtc-log/scripts:ro
+      - ./inventory:/opt/vtc-log/inventory:ro
+      - ./config/wazuh/ism:/opt/vtc-log/config/wazuh/ism:ro
     networks: [core]
     deploy:
       resources:
@@ -257,7 +272,16 @@ services:
     environment:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
+      RELAY_SHARED_SECRET: ${RELAY_SHARED_SECRET:-}
+      RELAY_QUEUE_DIR: /queue
+    volumes:
+      - relay-queue:/queue
     networks: [core, egress]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
     deploy:
       resources:
         limits:
@@ -302,3 +326,4 @@ volumes:
   wazuh-queue:
   proxy-logs:
   restic-cache:
+  relay-queue:

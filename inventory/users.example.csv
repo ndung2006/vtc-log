@@ -1,0 +1,8 @@
+username,role
+# Copy thanh users.csv va dien nguoi that (lanh dao phong KTCN duyet).
+# Khong ghi mat khau vao file nay: provision-roles.py sinh mat khau khoi
+# tao in mot lan khi --apply, bat doi khi dang nhap lan dau.
+# Vai hop le: nguoi-xem | dieu-tra | quan-tri-log
+xem01,nguoi-xem
+dieu-tra01,dieu-tra
+quan-tri01,quan-tri-log
