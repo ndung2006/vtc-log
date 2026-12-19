@@ -70,6 +70,7 @@ scripts/                      giả lập log, manifest, đóng gói archives ag
                               xuất log điều tra, test pipeline offline
 collector-kh/                 compose + syslog-ng cho trạm Khánh Hòa
 docs/quy-trinh.md             3 quy trình vận hành + việc ngày/tuần/tháng
+docs/phan-quyen-dang-nhap.md  giao diện quản lý, đăng nhập, ma trận 3 vai
 ```
 
 ## Chạy test giả lập (offline, không cần docker)
