@@ -6,7 +6,7 @@ log ATTT for VTC Digital
 > watchdog luật 11/12, alert-relay Telegram có lọc nội dung + hàng đợi đĩa,
 > vòng đời log gốc (nén/khóa bất biến/xóa hết hạn), policy ISM 90/30 ngày,
 > tạo 3 vai nội bộ, script chuẩn bị máy mới, CI trên GitHub.
-> Test offline 24/24 PASS (`python3 scripts/test_pipeline.py`).
+> Test offline 28/28 PASS (`python3 scripts/test_pipeline.py`).
 > Chưa phải hệ thống chạy thật: chưa dựng trên máy thật, tag image đã kiểm chứng 19/12/2026
 > (chưa ghim digest, làm khi kéo image lần đầu trên máy mới), chưa nối nguồn log thật, chưa chạy docker/Wazuh thật
 > (syslog-ng -s, wazuh-logtest, compose up, API indexer thật đều chờ máy mới).
@@ -78,9 +78,15 @@ inventory/thiet-bi.csv        danh mục nguồn log (IP hiện là placeholder!
 scripts/                      giả lập log, manifest, đóng gói archives agent,
                               xuất log điều tra, watchdog luật 11/12, vòng đời
                               log gốc, áp ISM, tạo vai nội bộ, chuẩn bị máy
-                              mới (bootstrap-host.sh), test pipeline offline
+                              mới (bootstrap-host.sh), đo eps sau GĐ0
+                              (measure_eps.py), test pipeline offline
 .github/workflows/ci.yml      CI: test offline + kiểm tra YAML/XML/CSV/shell
 collector-kh/                 compose + syslog-ng cho trạm Khánh Hòa
+gd0/                          collector tạm đo tải GĐ0 (syslog-ng + snmptrapd,
+                              không Wazuh, không forward) + README chạy/thu hồi
+docs/gd0-do-log.md            kế hoạch GĐ0: đo eps, trỏ nguồn theo đợt, chốt
+                              dung lượng máy mới + traffic log FortiGate
+docs/checklist-mau-log.md     checklist lấy mẫu log từng nhóm thiết bị
 docs/quy-trinh.md             3 quy trình vận hành + việc ngày/tuần/tháng
 docs/phan-quyen-dang-nhap.md  giao diện quản lý, đăng nhập, ma trận 3 vai
 ```
@@ -97,7 +103,8 @@ luật đăng nhập sai ≥5 lần/5 phút kích hoạt, manifest tạo + verif
 thì verify FAIL, đóng gói archives agent, xuất log tìm thấy IP mẫu, watchdog
 nguồn im lặng/ổ đầy + chống spam + hồi phục, relay lọc IP/tài khoản khỏi tin
 Telegram + hàng đợi đĩa + HTTP nội bộ, vòng đời log gốc, ISM, vai nội bộ,
-bootstrap dry-run.
+bootstrap dry-run, measure_eps đếm eps/ước dung lượng trên raw giả lập,
+compose collector tạm GĐ0 hợp lệ đúng tag đã ghim.
 Sinh log mẫu để xem tay: `python3 scripts/simulate_logs.py --out /tmp/raw-test`.
 
 ## Code GĐ1 chạy thế nào
@@ -193,12 +200,18 @@ RAM/CPU từng container, heap indexer, đường dẫn ổ) là biến trong `.
 
 ## Việc còn phải làm
 
-GĐ0 (đo và lấy mẫu, trước khi chốt phần cứng):
-- [ ] Dựng collector syslog-ng tạm, trỏ FortiGate + OpenVPN + vài thiết bị mẫu,
-      đo sự kiện/giây giờ cao điểm, baseline từng nguồn (ngưỡng im lặng riêng).
+GĐ0 (đo và lấy mẫu, trước khi chốt phần cứng) — kế hoạch đầy đủ ở
+`docs/gd0-do-log.md`, collector tạm ở `gd0/`, checklist mẫu ở
+`docs/checklist-mau-log.md`, phân tích số đo bằng `scripts/measure_eps.py`:
+- [ ] Dựng collector tạm trên máy Linux sẵn có, trỏ nguồn theo 4 đợt
+      (FortiGate/OpenVPN/máy chủ → V2Secure/Symantec/F-DDH → Headend/CA →
+      uplink/Dataminer/Khánh Hòa), đo tối thiểu 7 ngày gồm cao điểm + cuối
+      tuần, baseline từng nguồn (ngưỡng im lặng riêng).
 - [ ] Thu mẫu log thật từng loại thiết bị broadcast/CA/uplink để viết decoder
       (Electra X2, ProView 7100, ProStream, NMX, Irdeto/ViCAS/Sumavision,
       Comtech/CPI/Glowlink/ACU, Dataminer) — mẫu trong repo hiện là giả lập.
+- [ ] Chốt 3 đầu ra GĐ0: dung lượng SSD/HDD/RAM máy mới, vùng bật traffic
+      log FortiGate, ngưỡng im lặng từng nguồn.
 - [ ] Điền IP thật vào `inventory/thiet-bi.csv` và các filter trong syslog-ng.conf.
 - [ ] Xác nhận thiết bị nào gửi được syslog TCP/TLS, thiết bị nào chỉ UDP/SNMP trap.
 

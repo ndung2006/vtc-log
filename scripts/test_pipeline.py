@@ -17,6 +17,7 @@ from datetime import date, datetime, timedelta, timezone
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import export_logs
 import manifest as manifest_mod
+import measure_eps
 import pack_agent_archives
 import simulate_logs
 import watchdog
@@ -366,6 +367,81 @@ def main():
         relay.SHARED_SECRET = ""
         check("relay HTTP: POST dung bi mat 202, sai 403, healthz OK",
               ok_status == 202 and bad_status == 403 and health_ok)
+
+        # 18. measure_eps tren raw gia lap co so dem biet truoc:
+        #     fortigate 3600 su kien trong 1 gio (dinh 1 eps/gio),
+        #     openvpn 600 su kien cung gio, moi dong dung 100 byte ke ca \n.
+        gd0_raw = os.path.join(tmp, "gd0-raw")
+        day_dir = os.path.join(gd0_raw, "2026", "12", "19")
+        os.makedirs(day_dir)
+        def gd0_line(source, second):
+            base = (f"2026-12-19T12:{second // 60:02d}:{second % 60:02d}+07:00 "
+                    f"{source} su kien mau")
+            return base.ljust(99) + "\n"
+        with open(os.path.join(day_dir, "fortigate-100d.log"), "w",
+                  encoding="utf-8") as fh:
+            fh.writelines(gd0_line("fortigate-100d", s % 3600)
+                          for s in range(3600))
+        with open(os.path.join(day_dir, "openvpn.log"), "w",
+                  encoding="utf-8") as fh:
+            fh.writelines(gd0_line("openvpn", s) for s in range(600))
+        # Envelope phai bi bo qua khi dem, khong tinh trung su kien.
+        with open(os.path.join(day_dir, "fortigate-100d.envelope.log"), "w",
+                  encoding="utf-8") as fh:
+            fh.write("VTC1 device_id=fortigate-100d source_ip=10.0.2.1 "
+                     "received_at=2026-12-19T12:00:00+07:00 | mau\n")
+        measured = measure_eps.analyze(gd0_raw)
+        rows = {r["source"]: r for r in measured["rows"]}
+        fg = rows["fortigate-100d"]
+        check("measure_eps: dem dung su kien, eps dinh, byte/su kien",
+              measured["total_events"] == 4200
+              and fg["events"] == 3600
+              and abs(fg["eps_peak_hour"] - 1.0) < 0.01
+              and abs(fg["bytes_per_event"] - 100) < 1
+              and fg["parsed_ratio"] == 1.0
+              and abs(measured["eps_avg_total"] - 4200 / 86400) < 0.001,
+              f"tong {measured['total_events']} su kien, "
+              f"fg dinh {fg['eps_peak_hour']:.2f} eps")
+        est = measured["estimates"]
+        daily = 4200 * 100  # 1 ngay do, byte tho/ngay
+        check("measure_eps: uoc dung luong raw/archives/alerts dung bac",
+              abs(est["archives_index_bytes"] - daily * 1.3 * 30 * 1.5) < 1
+              and abs(est["alerts_index_bytes"]
+                      - daily * 0.02 * 1.3 * 90 * 1.5) < 1
+              and 0 < est["raw_gz_bytes"] < daily * 365 * 1.5
+              and est["index_total_bytes"]
+                  == est["archives_index_bytes"] + est["alerts_index_bytes"],
+              f"archives {measure_eps.gb(est['archives_index_bytes']):.3f} GB, "
+              f"raw gz {measure_eps.gb(est['raw_gz_bytes']):.3f} GB")
+        report = measure_eps.render_markdown(measured)
+        csv_path = os.path.join(tmp, "gd0-eps.csv")
+        measure_eps.write_csv(measured, csv_path)
+        check("measure_eps: bao cao markdown + CSV co du nguon",
+              "fortigate-100d" in report and "openvpn" in report
+              and "Ước lượng dung lượng" in report
+              and len(open(csv_path, encoding="utf-8").readlines()) == 3)
+
+        # 19. Compose collector tam GD0 hop le, dung tag da ghim, du cong thu.
+        try:
+            import yaml
+            with open(os.path.join(REPO, "gd0/docker-compose.yml"),
+                      encoding="utf-8") as fh:
+                gd0_compose = yaml.safe_load(fh)
+            services = gd0_compose["services"]
+            syslog_image = services["syslog-ng"]["image"]
+            ports = [str(p) for p in services["syslog-ng"]["ports"]]
+            trap_ports = [str(p) for p in services["snmptrapd"]["ports"]]
+            gd0_ok = (set(services) == {"syslog-ng", "snmptrapd"}
+                      and "4.13.1" in syslog_image
+                      and "latest" not in syslog_image
+                      and {"514:514/udp", "514:514/tcp",
+                           "6514:6514/tcp"} <= set(ports)
+                      and trap_ports == ["162:162/udp"])
+            gd0_detail = f"{sorted(services)}, image {syslog_image}"
+        except ImportError:
+            gd0_ok, gd0_detail = False, "thieu PyYAML (CI cai pyyaml)"
+        check("gd0 compose YAML hop le, tag ghim, du cong 514/6514/162",
+              gd0_ok, gd0_detail)
 
     passed = sum(RESULTS)
     print(f"\nKet qua: {passed}/{len(RESULTS)} PASS")

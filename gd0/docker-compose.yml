@@ -1,0 +1,61 @@
+# Collector tạm GĐ0: chỉ syslog-ng + snmptrapd để đo tải thật và lấy mẫu log.
+# KHÔNG có Wazuh, KHÔNG forward đi đâu — ghi raw theo ngày/nguồn + bản envelope
+# ngay trên máy thu tạm. Kế hoạch đo: docs/gd0-do-log.md.
+# Tag image khớp .env.example đã ghim 19/12/2026 (syslog-ng 4.13.1, alpine
+# 3.24.4); đặt SYSLOGNG_VERSION/ALPINE_VERSION trong .env cạnh file này nếu
+# muốn đổi, không dùng latest.
+services:
+  syslog-ng:
+    image: balabit/syslog-ng:${SYSLOGNG_VERSION:-4.13.1}
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+    ports:
+      - "514:514/udp"
+      - "514:514/tcp"
+      - "6514:6514/tcp"
+    volumes:
+      - ./syslog-ng.conf:/etc/syslog-ng/syslog-ng.conf:ro
+      - ${GD0_RAW_DIR:-./raw}:/raw
+      - ./certs:/etc/syslog-ng/certs:ro
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: 2G
+    healthcheck:
+      test: ["CMD", "syslog-ng-ctl", "stats"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    networks: [gd0]
+
+  snmptrapd:
+    # Tái dùng image tự build của hệ chính (net-snmp + trap-handler.py):
+    # trap chuyển thành syslog gửi vào syslog-ng như mọi nguồn khác.
+    build:
+      context: ../config/snmptrapd
+      args:
+        ALPINE_VERSION: ${ALPINE_VERSION:-3.24.4}
+    restart: unless-stopped
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+    environment:
+      SYSLOG_FORWARD_HOST: syslog-ng
+      SYSLOG_FORWARD_PORT: "514"
+    ports:
+      - "162:162/udp"
+    volumes:
+      - ../config/snmptrapd/snmptrapd.conf:/etc/snmp/snmptrapd.conf:ro
+    networks: [gd0]
+    depends_on: [syslog-ng]
+
+networks:
+  gd0:
+    driver: bridge

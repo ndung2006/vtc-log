@@ -12,3 +12,11 @@ data/
 archives.json
 export-audit.jsonl
 __pycache__/
+
+# Giu thu muc rong cua collector tam GD0 (noi dung that van bi chan o tren)
+!gd0/certs/
+gd0/certs/*
+!gd0/certs/.gitkeep
+!gd0/raw/
+gd0/raw/*
+!gd0/raw/.gitkeep
