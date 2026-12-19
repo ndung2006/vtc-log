@@ -1,0 +1,3 @@
+# Giờ Asia/Ho_Chi_Minh (đặt TZ cho container khi dựng thật).
+# 00:10 hằng ngày: đóng gói archives agent + manifest cho ngày hôm trước.
+10 0 * * * /usr/local/bin/run-daily.sh >> /manifest/integrity.log 2>&1

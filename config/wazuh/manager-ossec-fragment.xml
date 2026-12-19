@@ -1,0 +1,78 @@
+<!--
+  Đoạn cấu hình cần MERGE vào /var/ossec/etc/ossec.conf của wazuh.manager
+  (không thay toàn bộ file). SKELETON: đối chiếu với ossec.conf mặc định của
+  đúng phiên bản Wazuh 4.x đã ghim ở GĐ1, kiểm tra bằng `wazuh-control configtest`
+  hoặc khởi động manager trên máy thử trước khi áp dụng thật.
+-->
+<ossec_config>
+
+  <global>
+    <!-- Ghi toàn bộ sự kiện (không chỉ cảnh báo) để:
+         (a) index archives 14-30 ngày phục vụ tìm kiếm,
+         (b) job hằng ngày đóng gói archives.json vào /raw/agent/ làm bản gốc
+             cho log agent Windows/Linux/NMX, tính băm chung manifest.
+         Lưu ý dung lượng: archives lớn hơn alerts nhiều lần, phải có chính
+         sách ISM xóa index archives theo RETENTION_ARCHIVES_DAYS và job xoay
+         file archives.json trên manager. -->
+    <logall_json>yes</logall_json>
+    <logall>no</logall>
+    <jsonout_output>yes</jsonout_output>
+    <alerts_log>yes</alerts_log>
+  </global>
+
+  <alerts>
+    <log_alert_level>3</log_alert_level>
+  </alerts>
+
+  <!-- Nhận syslog TCP từ syslog-ng (bản đã chèn envelope VTC1).
+       Cổng 15140 chỉ trong mạng core/ingest nội bộ, KHÔNG publish ra host.
+       allowed-ips giới hạn đúng IP container syslog-ng khi dựng thật
+       (đặt IP tĩnh cho syslog-ng trong mạng core ở GĐ1). -->
+  <remote>
+    <connection>syslog</connection>
+    <port>15140</port>
+    <protocol>tcp</protocol>
+    <allowed-ips>172.16.0.0/12</allowed-ips>
+  </remote>
+
+  <!-- Agent Windows/Linux/NMX: cổng 1514 (dữ liệu) + 1515 (enrollment).
+       Agent NMX ghim dòng 4.x, thử trên bản clone trước. -->
+  <remote>
+    <connection>secure</connection>
+    <port>1514</port>
+    <protocol>tcp,udp</protocol>
+    <queue_size>131072</queue_size>
+  </remote>
+
+  <auth>
+    <disabled>no</disabled>
+    <port>1515</port>
+    <use_source_ip>yes</use_source_ip>
+    <force_insert>yes</force_insert>
+    <force_time>0</force_time>
+    <purge>yes</purge>
+    <use_password>no</use_password>
+    <ssl_verify_host>no</ssl_verify_host>
+    <ssl_manager_cert>/var/ossec/etc/sslmanager.cert</ssl_manager_cert>
+    <ssl_manager_key>/var/ossec/etc/sslmanager.key</ssl_manager_key>
+    <ssl_auto_negotiate>no</ssl_auto_negotiate>
+  </auth>
+
+  <!-- Cảnh báo ra Telegram qua alert-relay: integratord gọi script tùy biến
+       trên manager, script chỉ chuyển tiếp tên luật/mức/thiết bị/thời gian
+       sang container alert-relay (container duy nhất được egress
+       api.telegram.org). Không gửi log gốc/IP nội bộ/tên tài khoản ra ngoài.
+       Cách nối manager -> relay (HTTP nội bộ hay file dùng chung) chốt ở GĐ1;
+       khung script ở config/alert-relay/. -->
+  <integration>
+    <name>custom-telegram-relay</name>
+    <level>7</level>
+    <alert_format>json</alert_format>
+  </integration>
+
+  <!-- Decoder + rules local gắn qua volume trong docker-compose.yml:
+       config/wazuh/decoders -> /var/ossec/etc/decoders (chỉ đọc)
+       config/wazuh/rules    -> /var/ossec/etc/rules (chỉ đọc)
+       Kiểm chứng tên file/thư mục theo phiên bản Wazuh đã ghim ở GĐ1. -->
+
+</ossec_config>

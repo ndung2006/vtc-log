@@ -1,0 +1,50 @@
+<!--
+  Decoder mẫu cho hệ thống log VTC Digital (SKELETON).
+  - vtc-envelope: bóc envelope VTC1 do syslog-ng chèn (device_id, source_ip,
+    received_at) để giữ IP nguồn gốc khi chuyển tiếp sang Wazuh.
+  - fortigate / openvpn: mẫu tối thiểu, viết theo log GIẢ LẬP trong
+    scripts/simulate_logs.py. Phải đối chiếu log thật ở GĐ0 và kiểm chứng
+    bằng wazuh-logtest trên manager thật ở GĐ1 trước khi dùng vận hành.
+  Regex giữ dạng đơn giản tương thích cả OSRegex của Wazuh lẫn Python re
+  (test_pipeline.py đọc trực tiếp file này để kiểm tra khớp mẫu).
+-->
+<decoder name="vtc-envelope">
+  <prematch>^VTC1 </prematch>
+  <regex>^VTC1 device_id=(\S+) source_ip=(\S+) received_at=(\S+) \| </regex>
+  <order>vtc.device_id, vtc.source_ip, vtc.received_at</order>
+</decoder>
+
+<decoder name="vtc-fortigate">
+  <parent>vtc-envelope</parent>
+  <prematch>devname=</prematch>
+  <regex>logdesc="([^"]+)"</regex>
+  <order>fortigate.logdesc</order>
+</decoder>
+
+<decoder name="vtc-fortigate-user">
+  <parent>vtc-fortigate</parent>
+  <regex>user="([^"]+)" srcip=(\S+)</regex>
+  <order>srcuser, srcip</order>
+</decoder>
+
+<decoder name="vtc-fortigate-action">
+  <parent>vtc-fortigate</parent>
+  <regex>action="([^"]+)" status="([^"]+)"</regex>
+  <order>fortigate.action, fortigate.status</order>
+</decoder>
+
+<decoder name="vtc-openvpn">
+  <parent>vtc-envelope</parent>
+  <prematch>openvpn</prematch>
+  <regex>openvpn\[\d+\]: (\S+):\d+ user '([^']+)' (\S+)</regex>
+  <order>srcip, srcuser, openvpn.result</order>
+</decoder>
+
+<!--
+  TODO GĐ0/GĐ1 — decoder cần viết khi có mẫu log thật:
+  - Electra X2, ProView 7100, ProStream (đăng nhập, đổi cấu hình, cảnh báo)
+  - CA Irdeto / ViCAS / Sumavision (audit log)
+  - V2Secure WAF/NIPS/NAC, Symantec SEPM, F-DDH BOX
+  - Cisco switch/router, Comtech/CPI TWTA/Glowlink/ACU, Dataminer, NAS/Samba
+  - SNMP trap đã chuyển thành syslog bởi snmptrapd handler (tiền tố SNMPTRAP)
+-->

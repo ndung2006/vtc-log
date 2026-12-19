@@ -1,0 +1,14 @@
+# Bí mật và dữ liệu thật không vào git
+.env
+certs/
+*.key
+*.pem
+# Dữ liệu vận hành (nằm trên /data của host, repo chỉ giữ cấu hình)
+raw/
+manifest/
+data/
+*.log
+*.log.gz
+archives.json
+export-audit.jsonl
+__pycache__/

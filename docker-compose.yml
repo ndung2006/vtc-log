@@ -1,0 +1,304 @@
+# Hệ thống lưu log tập trung VTC Digital — log-hn-01 (máy riêng, VLAN quản trị)
+# Docker Compose thuần, cập nhật bằng kéo git thủ công. Không dùng Coolify.
+#
+# LƯU Ý SKELETON: phiên bản image lấy từ .env (placeholder, phải kiểm chứng tag
+# thật trên Docker Hub và ghim digest trước khi deploy). Giới hạn RAM/CPU và heap
+# indexer là biến .env, mặc định theo máy mục tiêu 8-16 vCPU / 32 GB RAM —
+# chỉnh theo cấu hình máy thật khi bàn giao.
+#
+# Mạng:
+#   ingest : duy nhất nhận cổng từ ngoài (514, 6514, 162, 1514, 1515).
+#            FortiGate chỉ cho phép các dải nguồn đã khai báo.
+#   core   : internal, không ra ngoài (manager/indexer/dashboard/integrity/backup).
+#   admin  : proxy <-> dashboard; 443 chỉ mở cho vùng quản trị 10.0.9.0/24 / VPN.
+#   backup : chỉ đi tới NAS và bản sao Khánh Hòa.
+#   egress : CHỈ alert-relay, chỉ HTTPS tới api.telegram.org (luật FortiGate FQDN).
+# Indexer 9200 và API manager 55000 KHÔNG publish ra host.
+
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  syslog-ng:
+    image: balabit/syslog-ng:${SYSLOGNG_VERSION}
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "514:514/udp"
+      - "514:514/tcp"
+      - "6514:6514/tcp"
+    volumes:
+      - ./config/syslog-ng/syslog-ng.conf:/etc/syslog-ng/syslog-ng.conf:ro
+      - ${RAW_DIR:-/data/raw}:/raw
+      - ${CERTS_DIR:-/data/certs}/syslog-ng:/etc/syslog-ng/certs:ro
+      - syslogng-buffer:/var/lib/syslog-ng
+    networks: [ingest, core]
+    deploy:
+      resources:
+        limits:
+          cpus: "${SYSLOGNG_CPUS:-2}"
+          memory: "${SYSLOGNG_MEMORY:-2G}"
+    healthcheck:
+      test: ["CMD", "syslog-ng-ctl", "stats"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  snmptrapd:
+    build:
+      context: ./config/snmptrapd
+      args:
+        ALPINE_VERSION: ${ALPINE_VERSION}
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "162:162/udp"
+    volumes:
+      - ./config/snmptrapd/snmptrapd.conf:/etc/snmp/snmptrapd.conf:ro
+    networks: [ingest, core]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "256M"
+    healthcheck:
+      test: ["CMD", "pidof", "snmptrapd"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  wazuh.manager:
+    image: wazuh/wazuh-manager:${WAZUH_VERSION}
+    restart: unless-stopped
+    logging: *default-logging
+    hostname: wazuh.manager
+    environment:
+      INDEXER_URL: https://wazuh.indexer:9200
+      INDEXER_USERNAME: admin
+      INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD}
+      FILEBEAT_SSL_VERIFICATION_MODE: full
+      SSL_CERTIFICATE_AUTHORITIES: /etc/ssl/root-ca.pem
+      SSL_CERTIFICATE: /etc/ssl/filebeat.pem
+      SSL_KEY: /etc/ssl/filebeat.key
+      API_USERNAME: wazuh-wui
+      API_PASSWORD: ${WAZUH_API_PASSWORD}
+    ports:
+      # Agent Windows/Linux/NMX. API 55000 không publish.
+      - "1514:1514/udp"
+      - "1514:1514/tcp"
+      - "1515:1515/tcp"
+    volumes:
+      - ${WAZUH_ETC_DIR:-/data/wazuh/etc}:/var/ossec/etc
+      - ${WAZUH_LOGS_DIR:-/data/wazuh/logs}:/var/ossec/logs
+      - wazuh-queue:/var/ossec/queue
+      - ./config/wazuh/decoders:/var/ossec/etc/decoders:ro
+      - ./config/wazuh/rules:/var/ossec/etc/rules:ro
+      - ${CERTS_DIR:-/data/certs}/wazuh:/etc/ssl:ro
+    networks: [ingest, core]
+    depends_on:
+      wazuh.indexer:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "${MANAGER_CPUS:-4}"
+          memory: "${MANAGER_MEMORY:-4G}"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/55000"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  wazuh.indexer:
+    image: wazuh/wazuh-indexer:${WAZUH_VERSION}
+    restart: unless-stopped
+    logging: *default-logging
+    hostname: wazuh.indexer
+    environment:
+      # Heap mặc định 8G trong máy 32GB (khoảng 1/4-1/2 RAM cấp cho indexer);
+      # chỉnh theo RAM máy thật. Host phải đặt vm.max_map_count=262144.
+      OPENSEARCH_JAVA_OPTS: "-Xms${INDEXER_HEAP:-8g} -Xmx${INDEXER_HEAP:-8g}"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - ${INDEX_DIR:-/data/index}:/var/lib/wazuh-indexer
+      - ${CERTS_DIR:-/data/certs}/wazuh:/usr/share/wazuh-indexer/certs:ro
+    networks: [core]
+    deploy:
+      resources:
+        limits:
+          cpus: "${INDEXER_CPUS:-6}"
+          memory: "${INDEXER_MEMORY:-16G}"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/9200"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 90s
+
+  wazuh.dashboard:
+    image: wazuh/wazuh-dashboard:${WAZUH_VERSION}
+    restart: unless-stopped
+    logging: *default-logging
+    hostname: wazuh.dashboard
+    environment:
+      INDEXER_USERNAME: admin
+      INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD}
+      WAZUH_API_URL: https://wazuh.manager
+      DASHBOARD_USERNAME: kibanaserver
+      DASHBOARD_PASSWORD: ${WAZUH_INDEXER_PASSWORD}
+      API_USERNAME: wazuh-wui
+      API_PASSWORD: ${WAZUH_API_PASSWORD}
+    volumes:
+      - ${CERTS_DIR:-/data/certs}/wazuh:/usr/share/wazuh-dashboard/certs:ro
+    networks: [core, admin]
+    depends_on:
+      wazuh.indexer:
+        condition: service_healthy
+      wazuh.manager:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "${DASHBOARD_CPUS:-2}"
+          memory: "${DASHBOARD_MEMORY:-2G}"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5601"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  proxy:
+    image: nginx:${NGINX_VERSION}
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "443:443/tcp"
+    volumes:
+      - ./config/nginx/dashboard.conf:/etc/nginx/conf.d/dashboard.conf:ro
+      - ${CERTS_DIR:-/data/certs}/nginx:/etc/nginx/certs:ro
+      - proxy-logs:/var/log/nginx
+    networks: [admin]
+    depends_on:
+      wazuh.dashboard:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "256M"
+    healthcheck:
+      test: ["CMD", "nginx", "-t"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  integrity:
+    build:
+      context: ./config/integrity
+      args:
+        ALPINE_VERSION: ${ALPINE_VERSION}
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      RETENTION_RAW_DAYS: ${RETENTION_RAW_DAYS:-365}
+    volumes:
+      - ${RAW_DIR:-/data/raw}:/raw
+      - ${MANIFEST_DIR:-/data/manifest}:/manifest
+      - ${WAZUH_LOGS_DIR:-/data/wazuh/logs}:/wazuh-logs:ro
+      - ./scripts:/opt/vtc-log/scripts:ro
+    networks: [core]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "512M"
+
+  backup:
+    image: restic/restic:${RESTIC_VERSION}
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      RESTIC_PASSWORD: ${RESTIC_PASSWORD}
+      RESTIC_REPOSITORY: ${RESTIC_REPOSITORY}
+      RESTIC_REPOSITORY_OFFSITE: ${RESTIC_REPOSITORY_OFFSITE}
+    volumes:
+      - ${RAW_DIR:-/data/raw}:/raw:ro
+      - ${MANIFEST_DIR:-/data/manifest}:/manifest:ro
+      - ./config:/backup-config/config:ro
+      - restic-cache:/root/.cache/restic
+    networks: [core, backup]
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: "1G"
+    # Lịch chạy chi tiết ở config/restic/README trong docs/quy-trinh.md;
+    # skeleton giữ container sống để chạy tay/cron host gọi docker compose exec.
+    entrypoint: ["sh", "-c", "while true; do sleep 3600; done"]
+
+  alert-relay:
+    build:
+      context: ./config/alert-relay
+      args:
+        ALPINE_VERSION: ${ALPINE_VERSION}
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID}
+    networks: [core, egress]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "256M"
+
+  node-exporter:
+    image: prom/node-exporter:${NODE_EXPORTER_VERSION}
+    restart: unless-stopped
+    logging: *default-logging
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/rootfs
+      - --collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/rootfs:ro
+    networks: [core]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: "256M"
+
+networks:
+  ingest:
+    driver: bridge
+  core:
+    driver: bridge
+    internal: true
+  admin:
+    driver: bridge
+  backup:
+    driver: bridge
+  egress:
+    driver: bridge
+
+volumes:
+  syslogng-buffer:
+  wazuh-queue:
+  proxy-logs:
+  restic-cache:

@@ -1,0 +1,148 @@
+<!--
+  Khung 12 luật cảnh báo tối thiểu — hệ thống log VTC Digital (SKELETON).
+  Rule id dải 100000+. Ngưỡng là gợi ý ban đầu, tinh chỉnh 2-4 tuần đầu vận hành
+  theo số liệu GĐ0. Chưa kiểm chứng trên Wazuh manager thật: ở GĐ1 phải chạy
+  wazuh-logtest với log thật và xác nhận id rule có sẵn được tham chiếu.
+
+  Phân loại:
+  - Dùng chủ yếu rule có sẵn của Wazuh (chỉ nâng mức/gắn nhóm): 1 (phần Windows/
+    Linux), 7, 9, 10. Id rule có sẵn ghi dạng TODO xác nhận khi dựng, không bịa số.
+  - Tự viết dựa trên decoder local: 1 (FortiGate/OpenVPN), 2, 3, 4, 5, 6, 8.
+  - Không phải rule Wazuh: 11 (watchdog nguồn im lặng theo inventory) và
+    12 (node-exporter/cảnh báo đĩa) — ghi khung ở cuối file để không sót nghiệm thu.
+  Mức: 12-15 Khẩn/Cao, 8-11 Cao/Trung bình theo thang Wazuh; map sang
+  Khẩn/Cao/Trung bình của tài liệu khi cấu hình alert-relay.
+-->
+<group name="vtc,">
+
+  <!-- ===== Sự kiện nền từ decoder local (level thấp, để luật tương quan bám vào) ===== -->
+  <rule id="100100" level="3">
+    <decoded_as>vtc-fortigate</decoded_as>
+    <description>VTC FortiGate event: $(fortigate.logdesc)</description>
+    <group>vtc_fortigate,</group>
+  </rule>
+
+  <rule id="100101" level="3">
+    <decoded_as>vtc-openvpn</decoded_as>
+    <description>VTC OpenVPN event: user $(srcuser) tu $(srcip) ket qua $(openvpn.result)</description>
+    <group>vtc_openvpn,</group>
+  </rule>
+
+  <!-- ===== 1. Đăng nhập sai liên tiếp: >=5 lần / 5 phút (Cao) ===== -->
+  <rule id="100001" level="10" frequency="5" timeframe="300">
+    <if_matched_sid>100100</if_matched_sid>
+    <match>Admin login failed</match>
+    <same_srcip />
+    <description>VTC [1] Dang nhap sai lien tiep tren FortiGate tu $(srcip)</description>
+    <group>vtc_rule01,authentication_failures,</group>
+  </rule>
+
+  <rule id="100002" level="10" frequency="5" timeframe="300">
+    <if_matched_sid>100101</if_matched_sid>
+    <match>authentication_failed</match>
+    <same_srcip />
+    <description>VTC [1] Dang nhap VPN sai lien tiep: user $(srcuser) tu $(srcip)</description>
+    <group>vtc_rule01,authentication_failures,</group>
+  </rule>
+  <!-- Windows/NMX/Linux: dùng rule có sẵn nhóm authentication_failed của Wazuh,
+       thêm luật tương quan frequency=5 timeframe=300 bám rule đó ở GĐ1
+       (xác nhận id rule có sẵn bằng wazuh-logtest, không ghi id đoán). -->
+
+  <!-- ===== 2. Đăng nhập thành công ngoài giờ 22:00-06:00 vào thiết bị quản trị (Cao) ===== -->
+  <!-- Wazuh rule không lọc theo giờ trực tiếp: lọc giờ ở alert-relay hoặc dùng
+       rule + lịch trực; khung này bắt sự kiện đăng nhập thành công thiết bị
+       quản trị, relay chỉ gửi Telegram trong khung 22:00-06:00. Chốt cách làm GĐ1. -->
+  <rule id="100003" level="8">
+    <if_sid>100100</if_sid>
+    <match>Admin login successful</match>
+    <description>VTC [2] Dang nhap quan tri thanh cong FortiGate: $(srcuser) tu $(srcip) (relay loc gio 22:00-06:00)</description>
+    <group>vtc_rule02,</group>
+  </rule>
+  <!-- Mở rộng cho OpenVPN/NMX/CA/MSSQL khi có decoder/agent tương ứng. -->
+
+  <!-- ===== 3. VPN từ IP lạ hoặc IP nước ngoài (Cao) ===== -->
+  <!-- Cần danh sách IP/dải đã biết (allowlist) + tra cứu quốc gia: Wazuh không
+       tự biết "IP lạ". Khung: bắt mọi đăng nhập VPN thành công, alert-relay đối
+       chiếu allowlist trong inventory và chỉ cảnh báo IP chưa từng thấy/nước ngoài. -->
+  <rule id="100004" level="8">
+    <if_sid>100101</if_sid>
+    <match>authentication_success</match>
+    <description>VTC [3] Dang nhap VPN thanh cong: $(srcuser) tu $(srcip) (relay doi chieu IP la/nuoc ngoai)</description>
+    <group>vtc_rule03,</group>
+  </rule>
+
+  <!-- ===== 4. Tài khoản dùng chung / quản trị mặc định đăng nhập (Trung bình) ===== -->
+  <!-- Danh sách tài khoản cần giám sát điền theo thực tế rà soát tài khoản;
+       ví dụ dưới đây là placeholder. -->
+  <rule id="100005" level="7">
+    <if_sid>100100,100101</if_sid>
+    <field name="srcuser">^(admin|root|vanhanh|operator|user)$</field>
+    <description>VTC [4] Tai khoan dung chung/mac dinh dang nhap: $(srcuser) tu $(srcip)</description>
+    <group>vtc_rule04,</group>
+  </rule>
+
+  <!-- ===== 5. Đổi cấu hình Mux/StatMux, CA, điều chế, tần số, công suất UPC (Cao) ===== -->
+  <!-- Phụ thuộc decoder thiết bị broadcast/CA viết ở GĐ0/GĐ1 theo mẫu log thật.
+       Khung khớp từ khóa cấu hình trên các nguồn headend/ca/uplink. -->
+  <rule id="100006" level="12">
+    <field name="vtc.device_id">^(headend|ca-system|uplink)$</field>
+    <match>config|configuration changed|parameter set|frequency|power level</match>
+    <description>VTC [5] Doi cau hinh thiet bi phat song/CA/uplink: $(vtc.device_id)</description>
+    <group>vtc_rule05,</group>
+  </rule>
+
+  <!-- ===== 6. Kết nối ra bị chặn tới máy chủ độc hại — F-DDH BOX, FortiGate (Khẩn) ===== -->
+  <rule id="100007" level="14">
+    <field name="vtc.device_id">^(f-ddh-box|fortigate-100d)$</field>
+    <match>malicious|blacklist|blocked.*threat|threat.*blocked</match>
+    <description>VTC [6] Ket noi ra bi chan toi may chu doc hai: $(vtc.device_id)</description>
+    <group>vtc_rule06,</group>
+  </rule>
+
+  <!-- ===== 7. Tạo/xóa/đổi quyền tài khoản — Windows, Linux, FortiGate (Cao) ===== -->
+  <!-- Chủ yếu rule có sẵn của Wazuh (Windows Event 4720/4726/4732/4738...,
+       Linux useradd/usermod). Khung FortiGate tự viết dưới đây. -->
+  <rule id="100008" level="12">
+    <if_sid>100100</if_sid>
+    <match>user added|user deleted|admin user|password changed</match>
+    <description>VTC [7] Tao/xoa/doi quyen tai khoan tren FortiGate: $(fortigate.logdesc)</description>
+    <group>vtc_rule07,</group>
+  </rule>
+
+  <!-- ===== 8. Đổi luật tường lửa FortiGate (Cao) ===== -->
+  <rule id="100009" level="12">
+    <if_sid>100100</if_sid>
+    <match>policy added|policy edited|policy deleted|firewall policy</match>
+    <description>VTC [8] Doi luat tuong lua FortiGate: $(fortigate.logdesc)</description>
+    <group>vtc_rule08,</group>
+  </rule>
+
+  <!-- ===== 9. Xóa log / dừng dịch vụ ghi log (Khẩn) ===== -->
+  <!-- Windows Event 1102 (audit log cleared) + 104, Linux auditd/rsyslog stop:
+       dùng rule có sẵn của Wazuh, nâng mức tại đây khi xác nhận id ở GĐ1.
+       Khung khớp trực tiếp trường event id từ agent Windows: -->
+  <rule id="100010" level="14">
+    <field name="win.system.eventID">^(1102|104)$</field>
+    <description>VTC [9] Xoa log tren may Windows (Event $(win.system.eventID))</description>
+    <group>vtc_rule09,</group>
+  </rule>
+
+  <!-- ===== 10. Phát hiện mã độc Symantec SEPM (Cao) ===== -->
+  <rule id="100011" level="12">
+    <field name="vtc.device_id">^symantec-sepm$</field>
+    <match>virus|malware|trojan|infected</match>
+    <description>VTC [10] Symantec SEPM phat hien ma doc</description>
+    <group>vtc_rule10,</group>
+  </rule>
+
+  <!-- ===== 11. Nguồn log im lặng (Trung bình) — KHÔNG phải rule Wazuh =====
+       Watchdog riêng đọc inventory/thiet-bi.csv (nguong_im_lang_phut từng nguồn,
+       lấy từ baseline GĐ0) + ping/SNMP poll cho thiết bị chỉ log khi có sự kiện,
+       gửi cảnh báo qua cùng alert-relay. Agent mất kết nối dùng cảnh báo có sẵn
+       của Wazuh. Script watchdog viết ở GĐ1/GĐ2. -->
+
+  <!-- ===== 12. Ổ log gốc / ổ chỉ mục đầy >80% (Trung bình) — KHÔNG phải rule Wazuh =====
+       node-exporter + kiểm tra dung lượng /data/raw, /data/index trong container
+       integrity (cron), gửi qua alert-relay. Ngưỡng 80% cảnh báo, 90% nâng mức. -->
+
+</group>
