@@ -87,11 +87,13 @@ mới ghi được. Kiểm chứng bằng tài khoản thử của từng vai tr
 - Mỗi lần xuất log ghi audit: ai xuất, lúc nào, khoảng thời gian, băm gói
   xuất (script `scripts/export_logs.py` đã ghi audit JSONL).
 
-## Câu hỏi còn mở
+## Đã chốt
 
-- [ ] Tài khoản nội bộ của dashboard hay nối AD/LDAP của VTC Digital
-  (SSO SAML/OIDC nếu có IdP)? Nối AD giúp thu hồi tập trung nhưng thêm phụ
-  thuộc; giai đoạn đầu dùng tài khoản nội bộ là đủ.
+- **GĐ1 dùng tài khoản nội bộ của dashboard** (chốt 19/12/2026), không nối
+  AD/LDAP. Nối AD/LDAP hoặc SSO SAML/OIDC để phase sau nếu cần thu hồi tập
+  trung; khi đó giữ tài khoản nội bộ quản trị làm đường dự phòng.
+
+## Câu hỏi còn mở
 - [ ] Có bắt 2FA ngay tại dashboard không, hay 2FA ở lớp VPN là đủ?
 - [ ] Danh sách người cụ thể cho ba vai + người giữ khóa ký/break-glass.
 - [ ] Dải IP VPN quản trị thật để điền allowlist nginx/FortiGate.
