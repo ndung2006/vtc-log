@@ -7,8 +7,8 @@ log ATTT for VTC Digital
 > vòng đời log gốc (nén/khóa bất biến/xóa hết hạn), policy ISM 90/30 ngày,
 > tạo 3 vai nội bộ, script chuẩn bị máy mới, CI trên GitHub.
 > Test offline 24/24 PASS (`python3 scripts/test_pipeline.py`).
-> Chưa phải hệ thống chạy thật: chưa dựng trên máy thật, chưa kiểm chứng
-> tag/digest image, chưa nối nguồn log thật, chưa chạy docker/Wazuh thật
+> Chưa phải hệ thống chạy thật: chưa dựng trên máy thật, tag image đã kiểm chứng 19/12/2026
+> (chưa ghim digest, làm khi kéo image lần đầu trên máy mới), chưa nối nguồn log thật, chưa chạy docker/Wazuh thật
 > (syslog-ng -s, wazuh-logtest, compose up, API indexer thật đều chờ máy mới).
 > Việc còn lại ở GĐ0/GĐ1 xem cuối file này.
 
@@ -169,11 +169,11 @@ RAM/CPU từng container, heap indexer, đường dẫn ổ) là biến trong `.
      `api.telegram.org`. Không cài phần mềm remote lên máy này.
    - Log của chính Docker dùng driver `local` xoay vòng (đã khai trong compose)
      để không làm đầy ổ hệ điều hành.
-2. Kiểm chứng tag image thật trên Docker Hub cho từng biến trong `.env.example`
-   (Wazuh dòng 4.x, syslog-ng, nginx, restic, node-exporter, alpine), điền phiên
-   bản cụ thể và ghim thêm digest (`image:tag@sha256:…`) trong `docker-compose.yml`.
-   Không dùng `latest`. Agent trên NMX (Windows Server 2012) ghim dòng 4.x,
-   thử trên bản clone trước khi cài máy thật.
+2. Tag image trong `.env.example` đã kiểm chứng ngày 19/12/2026 (Wazuh 4.14.11
+   dòng 4.x ổn định, syslog-ng 4.13.1, nginx stable 1.30.9, restic 0.20.0,
+   node-exporter v1.13.1, alpine 3.24.4); không dùng `latest`. Khi kéo image
+   lần đầu trên máy mới, ghi digest đã kéo vào hồ sơ triển khai. Agent trên
+   NMX (Windows Server 2012) ghim dòng 4.x, thử trên bản clone trước.
 3. Sinh chứng chỉ Wazuh một lần bằng công cụ của bộ wazuh-docker (single-node)
    vào `/data/certs`, bind mount cho manager/indexer/dashboard. Sinh chứng chỉ
    TLS cho syslog-ng (6514) và nginx (443, chứng chỉ nội bộ).
@@ -206,7 +206,7 @@ GĐ1 (lát cắt dọc trên máy thật):
 - [ ] Chốt cấu hình máy mới log-hn-01 (CPU/RAM/SSD/HDD) theo số đo GĐ0, đặt
       trong VLAN quản trị; chỉnh các biến thông số máy trong `.env` theo cấu
       hình thật khi bàn giao.
-- [ ] Kiểm chứng tag + ghim digest mọi image; sinh cert; dựng compose thật.
+- [ ] Kéo image theo tag đã ghim, ghi digest vào hồ sơ; sinh cert; dựng compose thật.
 - [ ] Nối 3 nguồn đầu (FortiGate, OpenVPN, 2 máy chủ), 3 luật đầu; kiểm chứng
       đường cảnh báo manager -> custom-telegram -> alert-relay -> Telegram
       trên stack thật (code + test offline đã xong).
