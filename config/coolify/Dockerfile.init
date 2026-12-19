@@ -1,0 +1,9 @@
+# Image init nhỏ cho bản thử Coolify: sinh cert syslog-ng tự ký và
+# sao chép/đổi tên cert manager. ALPINE_VERSION lấy từ biến môi trường
+# Coolify, mặc định khớp tag đã ghim trong .env.example (3.24.4).
+ARG ALPINE_VERSION=3.24.4
+FROM alpine:${ALPINE_VERSION}
+RUN apk add --no-cache openssl
+COPY init-certs.sh /usr/local/bin/init-certs.sh
+RUN chmod +x /usr/local/bin/init-certs.sh
+ENTRYPOINT ["/usr/local/bin/init-certs.sh"]

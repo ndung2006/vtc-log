@@ -1,0 +1,20 @@
+# Cấu hình Wazuh dashboard, gắn vào container tại
+# /usr/share/wazuh-dashboard/config/opensearch_dashboards.yml.
+# Đối chiếu mẫu single-node chính thức wazuh-docker v4.14.11
+# (single-node/config/wazuh_dashboard/opensearch_dashboards.yml).
+# Dashboard nghe HTTP 5601 trong mạng nội bộ của compose; Traefik của
+# Coolify đứng trước giữ 80/443 và gắn domain. Không publish 5601 ra host.
+server.host: 0.0.0.0
+server.port: 5601
+opensearch.hosts: https://wazuh.indexer:9200
+opensearch.ssl.verificationMode: certificate
+opensearch.ssl.certificateAuthorities: ["/usr/share/wazuh-dashboard/certs/root-ca.pem"]
+opensearch.requestHeadersAllowlist: ["securitytenant", "Authorization"]
+opensearch_security.multitenancy.enabled: false
+opensearch_security.readonly_mode.roles: ["kibana_read_only"]
+# Bản thử trên máy dev: để false để đăng nhập được cả khi domain Coolify
+# chưa có HTTPS (cookie secure=true sẽ làm trình duyệt không gửi cookie
+# qua HTTP và đăng nhập vòng lặp). Hệ chính thức sau nginx 443 phải đặt
+# true. Tuyệt đối không mở dashboard bản thử ra Internet.
+opensearch_security.cookie.secure: false
+uiSettings.overrides.defaultRoute: /app/wz-home

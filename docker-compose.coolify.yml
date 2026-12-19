@@ -1,0 +1,368 @@
+# Bản BUILD THỬ vtc-log trên Coolify máy dev (project VTCLOG).
+# Máy dev dùng chung nhiều project (DEV/EPG/TSHT/VTCAIO): chỉ dùng để
+# kiểm chứng GĐ0 + lát cắt dọc GĐ1 với dữ liệu thử. KHÔNG phải hệ log
+# chính thức, không trỏ log thật lưu dài hạn vào đây, không mở
+# dashboard ra Internet. Hệ chính thức là docker-compose.yml trên máy
+# riêng log-hn-01 trong VLAN quản trị. Hướng dẫn: docs/coolify-dev.md.
+#
+# Khác bản chính thức:
+# - Bỏ proxy nginx 443 (Traefik của Coolify giữ 80/443, gắn domain cho
+#   dashboard cổng 5601 trong giao diện Coolify), bỏ backup restic và
+#   node-exporter ở bản thử.
+# - Named volume thay bind mount /data (Coolify quản lý, gỡ sạch được).
+# - Giới hạn tài nguyên nhỏ để không đè project khác trên máy dev:
+#   indexer heap 2g/mem 4G, manager 2G, dashboard 1G, syslog-ng 512M.
+#   CHỈNH THEO RAM THẬT của máy dev qua biến môi trường Coolify
+#   (INDEXER_HEAP, INDEXER_MEMORY, MANAGER_MEMORY, DASHBOARD_MEMORY,
+#   SYSLOGNG_MEMORY) trước khi deploy nếu máy ít RAM.
+# - Mật khẩu qua biến môi trường Coolify, không ghi vào file:
+#   WAZUH_INDEXER_PASSWORD, WAZUH_API_PASSWORD, RELAY_SHARED_SECRET
+#   bắt buộc; TELEGRAM_BOT_TOKEN/TELEGRAM_CHAT_ID để trống được
+#   (alert-relay xếp hàng đợi, không crash).
+# - Ba container init một lần: sinh cert Wazuh, chuẩn bị cert +
+#   internal_users.yml từ biến môi trường, merge ossec.conf.
+#
+# Điều kiện host: vm.max_map_count=262144 (indexer/OpenSearch). Kiểm
+# tra trên máy dev trước khi deploy, xem docs/coolify-dev.md.
+
+x-logging: &default-logging
+  driver: local
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+services:
+  # --- Init 1: sinh cert Wazuh (chạy một lần vào volume dùng chung) ---
+  # Image/tag theo mẫu single-node chính thức wazuh-docker v4.14.11:
+  # wazuh-certs-generator:0.0.5 + CERT_TOOL_VERSION=4.14. Generator cần
+  # egress tải công cụ cert từ packages.wazuh.com ở lần chạy đầu.
+  init-wazuh-certs:
+    image: wazuh/wazuh-certs-generator:${CERTS_GENERATOR_VERSION:-0.0.5}
+    hostname: wazuh-certs-generator
+    restart: "no"
+    logging: *default-logging
+    environment:
+      CERT_TOOL_VERSION: "4.14"
+    volumes:
+      - wazuh-certs:/certificates
+      - ./config/wazuh/certs.yml:/config/certs.yml:ro
+    networks: [core]
+
+  # --- Init 2: chia cert cho từng thành phần + cert syslog-ng tự ký ---
+  init-certs:
+    build:
+      context: ./config/coolify
+      dockerfile: Dockerfile.init
+      args:
+        ALPINE_VERSION: ${ALPINE_VERSION:-3.24.4}
+    restart: "no"
+    logging: *default-logging
+    volumes:
+      - wazuh-certs:/wazuh-certs:ro
+      - manager-certs:/manager-certs
+      - indexer-certs:/indexer-certs
+      - dashboard-certs:/dashboard-certs
+      - syslogng-certs:/syslogng-certs
+    networks: [core]
+    depends_on:
+      init-wazuh-certs:
+        condition: service_completed_successfully
+
+  # --- Init 3: internal_users.yml từ mật khẩu biến môi trường ---
+  # Chạy trong image indexer để dùng hash.sh đi kèm; không commit hash.
+  init-indexer-users:
+    image: wazuh/wazuh-indexer:${WAZUH_VERSION:-4.14.11}
+    restart: "no"
+    logging: *default-logging
+    entrypoint: ["sh", "/opt/vtc-log/init-indexer-users.sh"]
+    environment:
+      WAZUH_INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD}
+      WAZUH_DASHBOARD_PASSWORD: ${WAZUH_DASHBOARD_PASSWORD:-}
+    volumes:
+      - indexer-security:/mnt/security
+      - ./config/wazuh/indexer/internal_users.yml.tmpl:/tmpl/internal_users.yml.tmpl:ro
+      - ./config/coolify/init-indexer-users.sh:/opt/vtc-log/init-indexer-users.sh:ro
+    networks: [core]
+
+  # --- Init 4: merge cấu hình VTC-LOG vào ossec.conf của manager ---
+  init-manager-config:
+    image: wazuh/wazuh-manager:${WAZUH_VERSION:-4.14.11}
+    restart: "no"
+    logging: *default-logging
+    entrypoint: ["sh", "/opt/vtc-log/init-manager.sh"]
+    volumes:
+      - wazuh-etc:/mnt/etc
+      - ./config/coolify/init-manager.sh:/opt/vtc-log/init-manager.sh:ro
+      - ./config/coolify/merge-ossec.py:/opt/vtc-log/merge-ossec.py:ro
+    networks: [core]
+
+  syslog-ng:
+    image: balabit/syslog-ng:${SYSLOGNG_VERSION:-4.13.1}
+    restart: unless-stopped
+    logging: *default-logging
+    ports:
+      - "514:514/udp"
+      - "514:514/tcp"
+      - "6514:6514/tcp"
+    volumes:
+      - ./config/syslog-ng/syslog-ng.conf:/etc/syslog-ng/syslog-ng.conf:ro
+      - raw-data:/raw
+      - syslogng-certs:/etc/syslog-ng/certs:ro
+      - syslogng-buffer:/var/lib/syslog-ng
+    networks: [core]
+    depends_on:
+      init-certs:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: ${SYSLOGNG_MEMORY:-256M}
+    healthcheck:
+      test: ["CMD", "syslog-ng-ctl", "stats"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  snmptrapd:
+    build:
+      context: ./config/snmptrapd
+      args:
+        ALPINE_VERSION: ${ALPINE_VERSION:-3.24.4}
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      SYSLOG_FORWARD_HOST: syslog-ng
+      SYSLOG_FORWARD_PORT: "514"
+    ports:
+      - "162:162/udp"
+    volumes:
+      - ./config/snmptrapd/snmptrapd.conf:/etc/snmp/snmptrapd.conf:ro
+    networks: [core]
+    depends_on: [syslog-ng]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+    healthcheck:
+      test: ["CMD", "pidof", "snmptrapd"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  wazuh.indexer:
+    image: wazuh/wazuh-indexer:${WAZUH_VERSION:-4.14.11}
+    restart: unless-stopped
+    logging: *default-logging
+    hostname: wazuh.indexer
+    environment:
+      OPENSEARCH_JAVA_OPTS: "-Xms${INDEXER_HEAP:-1g} -Xmx${INDEXER_HEAP:-1g}"
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    volumes:
+      - indexer-data:/var/lib/wazuh-indexer
+      - indexer-certs:/usr/share/wazuh-indexer/config/certs:ro
+      - indexer-security:/usr/share/wazuh-indexer/config/opensearch-security
+      - ./config/wazuh/indexer/wazuh.indexer.yml:/usr/share/wazuh-indexer/config/opensearch.yml:ro
+    networks: [core]
+    depends_on:
+      init-certs:
+        condition: service_completed_successfully
+      init-indexer-users:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: ${INDEXER_MEMORY:-2560M}
+    healthcheck:
+      test: ["CMD", "curl", "-sk", "-o", "/dev/null", "https://127.0.0.1:9200"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 90s
+
+  wazuh.manager:
+    image: wazuh/wazuh-manager:${WAZUH_VERSION:-4.14.11}
+    restart: unless-stopped
+    logging: *default-logging
+    hostname: wazuh.manager
+    environment:
+      INDEXER_URL: https://wazuh.indexer:9200
+      INDEXER_USERNAME: admin
+      INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD}
+      FILEBEAT_SSL_VERIFICATION_MODE: full
+      SSL_CERTIFICATE_AUTHORITIES: /etc/ssl/root-ca.pem
+      SSL_CERTIFICATE: /etc/ssl/filebeat.pem
+      SSL_KEY: /etc/ssl/filebeat.key
+      API_USERNAME: wazuh-wui
+      API_PASSWORD: ${WAZUH_API_PASSWORD}
+      RELAY_URL: http://alert-relay:8080/alert
+      RELAY_SHARED_SECRET: ${RELAY_SHARED_SECRET}
+    ports:
+      # Agent thử nghiệm. API 55000 không publish.
+      - "1514:1514/udp"
+      - "1514:1514/tcp"
+      - "1515:1515/tcp"
+    volumes:
+      - wazuh-etc:/var/ossec/etc
+      - wazuh-logs:/var/ossec/logs
+      - wazuh-queue:/var/ossec/queue
+      - wazuh-api:/var/ossec/api/configuration
+      - wazuh-multigroups:/var/ossec/var/multigroups
+      - wazuh-filebeat:/var/lib/filebeat
+      - ./config/wazuh/decoders:/var/ossec/etc/decoders:ro
+      - ./config/wazuh/rules:/var/ossec/etc/rules:ro
+      - ./config/wazuh/integrations:/var/ossec/integrations:ro
+      - manager-certs:/etc/ssl:ro
+    networks: [core]
+    depends_on:
+      wazuh.indexer:
+        condition: service_healthy
+      init-certs:
+        condition: service_completed_successfully
+      init-manager-config:
+        condition: service_completed_successfully
+    deploy:
+      resources:
+        limits:
+          cpus: "2"
+          memory: ${MANAGER_MEMORY:-1536M}
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/55000"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  wazuh.dashboard:
+    image: wazuh/wazuh-dashboard:${WAZUH_VERSION:-4.14.11}
+    restart: unless-stopped
+    logging: *default-logging
+    hostname: wazuh.dashboard
+    environment:
+      INDEXER_USERNAME: admin
+      INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD}
+      WAZUH_API_URL: https://wazuh.manager
+      DASHBOARD_USERNAME: kibanaserver
+      # Để trống WAZUH_DASHBOARD_PASSWORD thì dùng chung mật khẩu
+      # indexer ở bản thử (khớp init-indexer-users).
+      DASHBOARD_PASSWORD: ${WAZUH_DASHBOARD_PASSWORD:-${WAZUH_INDEXER_PASSWORD}}
+      API_USERNAME: wazuh-wui
+      API_PASSWORD: ${WAZUH_API_PASSWORD}
+    # Chỉ expose cho Traefik của Coolify gắn domain; không publish host.
+    expose:
+      - "5601"
+    volumes:
+      - dashboard-certs:/usr/share/wazuh-dashboard/certs:ro
+      - dashboard-data:/usr/share/wazuh-dashboard/data/wazuh/config
+      - ./config/wazuh/dashboard/opensearch_dashboards.yml:/usr/share/wazuh-dashboard/config/opensearch_dashboards.yml:ro
+    networks: [core]
+    depends_on:
+      wazuh.indexer:
+        condition: service_healthy
+      wazuh.manager:
+        condition: service_healthy
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: ${DASHBOARD_MEMORY:-768M}
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/5601"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+  integrity:
+    build:
+      context: ./config/integrity
+      args:
+        ALPINE_VERSION: ${ALPINE_VERSION:-3.24.4}
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      RETENTION_RAW_DAYS: ${RETENTION_RAW_DAYS:-365}
+      RETENTION_ALERTS_DAYS: ${RETENTION_ALERTS_DAYS:-90}
+      RETENTION_ARCHIVES_DAYS: ${RETENTION_ARCHIVES_DAYS:-30}
+      INDEXER_URL: https://wazuh.indexer:9200
+      INDEXER_USERNAME: admin
+      INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD}
+      RELAY_SHARED_SECRET: ${RELAY_SHARED_SECRET}
+    volumes:
+      - raw-data:/raw
+      - manifest-data:/manifest
+      - wazuh-logs:/wazuh-logs:ro
+      - indexer-data:/index:ro
+      - ./scripts:/opt/vtc-log/scripts:ro
+      - ./inventory:/opt/vtc-log/inventory:ro
+      - ./config/wazuh/ism:/opt/vtc-log/config/wazuh/ism:ro
+    networks: [core]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512M
+
+  alert-relay:
+    build:
+      context: ./config/alert-relay
+      args:
+        ALPINE_VERSION: ${ALPINE_VERSION:-3.24.4}
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      # Để trống ở bản thử được: relay xếp cảnh báo vào hàng đợi đĩa,
+      # không crash, gửi bù khi điền token thật.
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      RELAY_SHARED_SECRET: ${RELAY_SHARED_SECRET}
+      RELAY_QUEUE_DIR: /queue
+    volumes:
+      - relay-queue:/queue
+    networks: [core]
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/healthz', timeout=5)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+networks:
+  # Bản thử dùng một mạng bridge thường (không internal) để Traefik của
+  # Coolify tới được dashboard và alert-relay ra được Telegram. Hệ
+  # chính thức tách ingest/core(internal)/admin/backup/egress.
+  core:
+    driver: bridge
+
+volumes:
+  wazuh-certs:
+  manager-certs:
+  indexer-certs:
+  dashboard-certs:
+  syslogng-certs:
+  indexer-security:
+  indexer-data:
+  dashboard-data:
+  wazuh-etc:
+  wazuh-logs:
+  wazuh-queue:
+  wazuh-api:
+  wazuh-multigroups:
+  wazuh-filebeat:
+  raw-data:
+  manifest-data:
+  syslogng-buffer:
+  relay-queue:

@@ -1,0 +1,15 @@
+# Đầu vào cho wazuh/wazuh-certs-generator:0.0.5 (CERT_TOOL_VERSION=4.14),
+# theo mẫu single-node chính thức của wazuh-docker tag v4.14.11:
+# https://documentation.wazuh.com/4.14/deployment-options/docker/wazuh-container.html
+# Tên node phải khớp hostname/service name trong compose để chứng chỉ
+# khớp tên máy khi các thành phần kiểm tra TLS lẫn nhau.
+nodes:
+  indexer:
+    - name: wazuh.indexer
+      ip: wazuh.indexer
+  server:
+    - name: wazuh.manager
+      ip: wazuh.manager
+  dashboard:
+    - name: wazuh.dashboard
+      ip: wazuh.dashboard

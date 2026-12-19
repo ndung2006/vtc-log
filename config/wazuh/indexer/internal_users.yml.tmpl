@@ -1,0 +1,19 @@
+# Mẫu internal_users.yml — KHÔNG chứa hash thật.
+# Container init-indexer-users băm mật khẩu từ biến môi trường Coolify
+# bằng hash.sh của chính image wazuh-indexer rồi thay hai placeholder
+# dưới đây, ghi file thật vào named volume indexer-security.
+# Chỉ hai tài khoản hệ thống: admin (đăng nhập dashboard + API indexer)
+# và kibanaserver (dashboard nối indexer). Không có tài khoản demo
+# (kibanaro...) như file mặc định của Wazuh. Tài khoản người dùng theo
+# 3 vai tạo sau bằng scripts/provision-roles.py.
+_meta:
+  type: "internalusers"
+  config_version: 2
+admin:
+  hash: "__ADMIN_HASH__"
+  reserved: true
+  backend_roles:
+    - "admin"
+kibanaserver:
+  hash: "__KIBANASERVER_HASH__"
+  reserved: true

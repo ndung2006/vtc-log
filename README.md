@@ -6,11 +6,22 @@ log ATTT for VTC Digital
 > watchdog luật 11/12, alert-relay Telegram có lọc nội dung + hàng đợi đĩa,
 > vòng đời log gốc (nén/khóa bất biến/xóa hết hạn), policy ISM 90/30 ngày,
 > tạo 3 vai nội bộ, script chuẩn bị máy mới, CI trên GitHub.
-> Test offline 28/28 PASS (`python3 scripts/test_pipeline.py`).
+> Test offline 31/31 PASS (`python3 scripts/test_pipeline.py`).
 > Chưa phải hệ thống chạy thật: chưa dựng trên máy thật, tag image đã kiểm chứng 19/12/2026
 > (chưa ghim digest, làm khi kéo image lần đầu trên máy mới), chưa nối nguồn log thật, chưa chạy docker/Wazuh thật
 > (syslog-ng -s, wazuh-logtest, compose up, API indexer thật đều chờ máy mới).
 > Việc còn lại ở GĐ0/GĐ1 xem cuối file này.
+
+## Build thử trên Coolify máy dev
+
+Bản thử GĐ0 + lát cắt dọc GĐ1 chạy trên project VTCLOG của Coolify máy
+dev (dùng chung nhiều project, dữ liệu thử) bằng
+`docker-compose.coolify.yml`: bỏ proxy nginx/backup/node-exporter,
+named volume, giới hạn tài nguyên nhỏ, container init sinh cert +
+`internal_users.yml` từ biến môi trường + merge `ossec.conf`. Hướng
+dẫn tạo resource, biến môi trường, kiểm chứng và gỡ sạch:
+`docs/coolify-dev.md`. Máy dev không phải hệ log chính thức; hệ chính
+thức vẫn là `docker-compose.yml` trên máy riêng log-hn-01.
 
 ## Kiến trúc
 
@@ -62,12 +73,18 @@ log gốc tối thiểu 12 tháng. Tìm kiếm nhanh trên hai chỉ mục; log 
 docker-compose.yml            log-hn-01: syslog-ng, snmptrapd, wazuh.manager/indexer/
                               dashboard, proxy nginx, integrity, backup, alert-relay,
                               node-exporter. Mạng ingest / core (internal) / admin / backup.
+docker-compose.coolify.yml    bản build thử trên Coolify máy dev (project VTCLOG,
+                              dữ liệu thử) + container init cert/users/ossec.conf
 .env.example                  biến phiên bản image + đường dẫn dữ liệu (copy thành .env)
 config/syslog-ng/             thu nhận, ghi raw, envelope, forward có disk-buffer
 config/wazuh/decoders/        decoder envelope VTC + FortiGate + OpenVPN mẫu
 config/wazuh/rules/           khung 12 luật cảnh báo (id 100000+)
 config/wazuh/integrations/    custom-telegram.py: integratord -> alert-relay
 config/wazuh/ism/             policy ISM xóa alerts 90 ngày, archives 30 ngày
+config/wazuh/indexer/         wazuh.indexer.yml + mẫu internal_users.yml (không hash thật)
+config/wazuh/dashboard/       opensearch_dashboards.yml (5601 sau Traefik Coolify)
+config/wazuh/certs.yml        đầu vào wazuh-certs-generator (node indexer/manager/dashboard)
+config/coolify/               script init bản thử: chia cert, băm mật khẩu, merge ossec.conf
 config/wazuh/manager-ossec-fragment.xml   đoạn ossec.conf cần merge vào manager
 config/snmptrapd/             nhận trap, handler chuyển thành syslog vào syslog-ng
 config/nginx/                 reverse proxy HTTPS dashboard + allowlist quản trị
@@ -84,6 +101,7 @@ scripts/                      giả lập log, manifest, đóng gói archives ag
 collector-kh/                 compose + syslog-ng cho trạm Khánh Hòa
 gd0/                          collector tạm đo tải GĐ0 (syslog-ng + snmptrapd,
                               không Wazuh, không forward) + README chạy/thu hồi
+docs/coolify-dev.md           build thử trên Coolify máy dev: tạo resource, kiểm chứng, gỡ sạch
 docs/gd0-do-log.md            kế hoạch GĐ0: đo eps, trỏ nguồn theo đợt, chốt
                               dung lượng máy mới + traffic log FortiGate
 docs/checklist-mau-log.md     checklist lấy mẫu log từng nhóm thiết bị
@@ -104,7 +122,9 @@ thì verify FAIL, đóng gói archives agent, xuất log tìm thấy IP mẫu, w
 nguồn im lặng/ổ đầy + chống spam + hồi phục, relay lọc IP/tài khoản khỏi tin
 Telegram + hàng đợi đĩa + HTTP nội bộ, vòng đời log gốc, ISM, vai nội bộ,
 bootstrap dry-run, measure_eps đếm eps/ước dung lượng trên raw giả lập,
-compose collector tạm GĐ0 hợp lệ đúng tag đã ghim.
+compose collector tạm GĐ0 hợp lệ đúng tag đã ghim, compose Coolify máy dev
+đủ lát cắt/không secret ghi cứng, merge ossec.conf idempotent, mẫu
+internal_users không chứa hash thật.
 Sinh log mẫu để xem tay: `python3 scripts/simulate_logs.py --out /tmp/raw-test`.
 
 ## Code GĐ1 chạy thế nào

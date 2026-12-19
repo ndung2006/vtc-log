@@ -443,6 +443,120 @@ def main():
         check("gd0 compose YAML hop le, tag ghim, du cong 514/6514/162",
               gd0_ok, gd0_detail)
 
+        # 20. Compose Coolify may dev: du service lat cat, bo proxy/backup/
+        # node-exporter, named volume, gioi han tai nguyen nho, mat khau
+        # chi la tham chieu bien moi truong, khong secret ghi cung.
+        try:
+            import yaml
+            with open(os.path.join(REPO, "docker-compose.coolify.yml"),
+                      encoding="utf-8") as fh:
+                coolify_text = fh.read()
+            coolify = yaml.safe_load(coolify_text)
+            csvcs = coolify["services"]
+            expected = {"init-wazuh-certs", "init-certs",
+                        "init-indexer-users", "init-manager-config",
+                        "syslog-ng", "snmptrapd", "wazuh.indexer",
+                        "wazuh.manager", "wazuh.dashboard",
+                        "integrity", "alert-relay"}
+            ports_of = lambda name: [str(x) for x in
+                                     csvcs[name].get("ports", [])]
+            all_volumes = [str(v) for s in csvcs.values()
+                           for v in s.get("volumes", [])]
+            env_values = [str(v) for s in csvcs.values()
+                          for v in (s.get("environment") or {}).values()]
+            pw_env = [v for v in env_values if "PASSWORD" in v
+                      or "SECRET" in v or "TOKEN" in v]
+            coolify_ok = (
+                set(csvcs) == expected
+                and "proxy" not in csvcs and "backup" not in csvcs
+                and "node-exporter" not in csvcs
+                and {"514:514/udp", "514:514/tcp", "6514:6514/tcp"}
+                    <= set(ports_of("syslog-ng"))
+                and ports_of("snmptrapd") == ["162:162/udp"]
+                and {"1514:1514/udp", "1514:1514/tcp", "1515:1515/tcp"}
+                    <= set(ports_of("wazuh.manager"))
+                and ports_of("wazuh.dashboard") == []
+                and [str(x) for x in csvcs["wazuh.dashboard"]["expose"]]
+                    == ["5601"]
+                and not any(v.startswith("/data") for v in all_volumes)
+                and "1g" in str(csvcs["wazuh.indexer"]["environment"]
+                                ["OPENSEARCH_JAVA_OPTS"])
+                and "0.0.5" in csvcs["init-wazuh-certs"]["image"]
+                and "latest" not in coolify_text
+                and pw_env and all(v.startswith("${") for v in pw_env)
+                and "SecretPassword" not in coolify_text)
+            coolify_detail = f"{len(csvcs)} service, {len(pw_env)} bien mat khau dang tham chieu"
+        except ImportError:
+            coolify_ok, coolify_detail = False, "thieu PyYAML (CI cai pyyaml)"
+        check("coolify compose: lat cat du, cong dung, khong secret ghi cung",
+              coolify_ok, coolify_detail)
+
+        # 21. merge-ossec.py: idempotent tren ossec.conf mau, giu remote
+        # secure mac dinh, khong nhan doi global/remote/integration.
+        merge_mod = load_module("merge_ossec", "config/coolify/merge-ossec.py")
+        sample_conf = (
+            "<ossec_config>\n"
+            "  <global><jsonout_output>yes</jsonout_output>"
+            "<logall_json>no</logall_json></global>\n"
+            "  <alerts><log_alert_level>3</log_alert_level></alerts>\n"
+            "  <remote><connection>secure</connection><port>1514</port>"
+            "</remote>\n"
+            "  <auth><disabled>no</disabled><port>1515</port></auth>\n"
+            "</ossec_config>\n")
+        merged_once = merge_mod.merge(sample_conf)
+        merged_twice = merge_mod.merge(merged_once)
+        check("merge-ossec idempotent, logall_json + 15140 + integration",
+              merged_once == merged_twice
+              and "<logall_json>yes</logall_json>" in merged_once
+              and merged_once.count("<port>15140</port>") == 1
+              and merged_once.count("custom-telegram") == 1
+              and merged_once.count("<global>") == 1
+              and "<connection>secure</connection>" in merged_once)
+
+        # 22. internal_users template khong hash that; config indexer/
+        # dashboard/certs YAML hop le dung duong dan cert; script init
+        # cu phap sh dung.
+        tmpl = open(os.path.join(
+            REPO, "config/wazuh/indexer/internal_users.yml.tmpl"),
+            encoding="utf-8").read()
+        bcrypt_re = re.compile(r"\$2[aby]\$\d{2}\$")
+        try:
+            import yaml
+            indexer_yml = yaml.safe_load(open(os.path.join(
+                REPO, "config/wazuh/indexer/wazuh.indexer.yml"),
+                encoding="utf-8"))
+            dashboard_yml = yaml.safe_load(open(os.path.join(
+                REPO, "config/wazuh/dashboard/opensearch_dashboards.yml"),
+                encoding="utf-8"))
+            certs_yml = yaml.safe_load(open(os.path.join(
+                REPO, "config/wazuh/certs.yml"), encoding="utf-8"))
+            node_names = {n["name"] for group in
+                          certs_yml["nodes"].values() for n in group}
+            config_ok = (
+                "__ADMIN_HASH__" in tmpl
+                and "__KIBANASERVER_HASH__" in tmpl
+                and not bcrypt_re.search(tmpl)
+                and indexer_yml["node.name"] == "wazuh.indexer"
+                and indexer_yml["discovery.type"] == "single-node"
+                and indexer_yml[
+                    "plugins.security.ssl.http.pemcert_filepath"].startswith(
+                    "/usr/share/wazuh-indexer/config/certs/")
+                and dashboard_yml["server.port"] == 5601
+                and dashboard_yml["opensearch.hosts"]
+                    == "https://wazuh.indexer:9200"
+                and node_names == {"wazuh.indexer", "wazuh.manager",
+                                   "wazuh.dashboard"})
+        except ImportError:
+            config_ok = False
+        sh_ok = all(subprocess.run(
+            ["sh", "-n", os.path.join(REPO, "config/coolify", name)],
+            capture_output=True).returncode == 0
+            for name in ("init-certs.sh", "init-indexer-users.sh",
+                         "init-manager.sh"))
+        check("internal_users template khong hash that, config Wazuh hop le",
+              config_ok and sh_ok,
+              "admin+kibanaserver placeholder, cert dung duong dan")
+
     passed = sum(RESULTS)
     print(f"\nKet qua: {passed}/{len(RESULTS)} PASS")
     return 0 if passed == len(RESULTS) else 1
