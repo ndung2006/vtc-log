@@ -1,5 +1,5 @@
 device_id,ten,ip,vung_mang,cach_thu,uu_tien,nguong_im_lang_phut,trang_thai
-fortigate-100d,FortiGate 100D (bien/tuong lua),10.0.2.1,DMZ-bien,syslog-tcp,1,15,chua-thu
+fortigate-100d,FortiGate 100D (bien/tuong lua),192.168.90.1,DMZ-bien,syslog-tcp,1,15,dang-thu-gd0
 openvpn,OpenVPN gateway,10.0.2.2,DMZ-bien,syslog-tcp,1,15,chua-thu
 f-ddh-box,F-DDH BOX (FSI) giam sat chieu ra,10.0.2.3,DMZ-bien,syslog-tcp,1,15,chua-thu
 v2secure-waf,V2Secure WAF,10.0.3.1,ATTT,syslog-tcp,1,30,chua-thu
