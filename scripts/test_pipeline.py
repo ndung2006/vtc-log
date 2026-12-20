@@ -104,6 +104,24 @@ def main():
               and parents.get("vtc-openvpn") == "vtc-envelope",
               f"parents={parents}")
 
+        # 2b. Mọi prematch/regex decoder + field trong rules phải khai
+        # type="pcre2": cú pháp ở đây là PCRE ([^"]+, \[, \|, ^(a|b)$),
+        # mặc định osregex của Wazuh không hỗ trợ (+/* chỉ sau biểu thức
+        # gạch chéo, không ?, không alternation trong nhóm, không lớp
+        # ký tự []) nên analysisd chết lỗi 1452 khi thiếu type.
+        expr_tags = [el for d in decoders for el in d
+                     if el.tag in ("prematch", "regex")]
+        rules_path = os.path.join(REPO, "config/wazuh/rules/local_rules.xml")
+        with open(rules_path, encoding="utf-8") as fh:
+            rules_root = ET.fromstring(fh.read())
+        field_tags = list(rules_root.iter("field"))
+        check("decoder/rules: moi prematch/regex/field type=pcre2",
+              len(expr_tags) == 6
+              and all(el.get("type") == "pcre2" for el in expr_tags)
+              and len(field_tags) == 5
+              and all(el.get("type") == "pcre2" for el in field_tags),
+              f"{len(expr_tags)} the decoder, {len(field_tags)} the field")
+
         # 3. Regex decoder khớp mẫu FortiGate + OpenVPN. FortiGate một regex
         # duy nhất bóc đủ logdesc/action/status/user/srcip (không tách
         # decoder con vì luật một cấp + sibling khác tên không cùng chạy).

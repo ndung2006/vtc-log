@@ -76,7 +76,7 @@
        ví dụ dưới đây là placeholder. -->
   <rule id="100005" level="7">
     <if_sid>100100,100101</if_sid>
-    <field name="srcuser">^(admin|root|vanhanh|operator|user)$</field>
+    <field name="srcuser" type="pcre2">^(admin|root|vanhanh|operator|user)$</field>
     <description>VTC [4] Tai khoan dung chung/mac dinh dang nhap: $(srcuser) tu $(srcip)</description>
     <group>vtc_rule04,</group>
   </rule>
@@ -85,7 +85,7 @@
   <!-- Phụ thuộc decoder thiết bị broadcast/CA viết ở GĐ0/GĐ1 theo mẫu log thật.
        Khung khớp từ khóa cấu hình trên các nguồn headend/ca/uplink. -->
   <rule id="100006" level="12">
-    <field name="vtc.device_id">^(headend|ca-system|uplink)$</field>
+    <field name="vtc.device_id" type="pcre2">^(headend|ca-system|uplink)$</field>
     <match>config|configuration changed|parameter set|frequency|power level</match>
     <description>VTC [5] Doi cau hinh thiet bi phat song/CA/uplink: $(vtc.device_id)</description>
     <group>vtc_rule05,</group>
@@ -93,7 +93,7 @@
 
   <!-- ===== 6. Kết nối ra bị chặn tới máy chủ độc hại — F-DDH BOX, FortiGate (Khẩn) ===== -->
   <rule id="100007" level="14">
-    <field name="vtc.device_id">^(f-ddh-box|fortigate-100d)$</field>
+    <field name="vtc.device_id" type="pcre2">^(f-ddh-box|fortigate-100d)$</field>
     <match>malicious|blacklist|blocked.*threat|threat.*blocked</match>
     <description>VTC [6] Ket noi ra bi chan toi may chu doc hai: $(vtc.device_id)</description>
     <group>vtc_rule06,</group>
@@ -122,14 +122,14 @@
        dùng rule có sẵn của Wazuh, nâng mức tại đây khi xác nhận id ở GĐ1.
        Khung khớp trực tiếp trường event id từ agent Windows: -->
   <rule id="100010" level="14">
-    <field name="win.system.eventID">^(1102|104)$</field>
+    <field name="win.system.eventID" type="pcre2">^(1102|104)$</field>
     <description>VTC [9] Xoa log tren may Windows (Event $(win.system.eventID))</description>
     <group>vtc_rule09,</group>
   </rule>
 
   <!-- ===== 10. Phát hiện mã độc Symantec SEPM (Cao) ===== -->
   <rule id="100011" level="12">
-    <field name="vtc.device_id">^symantec-sepm$</field>
+    <field name="vtc.device_id" type="pcre2">^symantec-sepm$</field>
     <match>virus|malware|trojan|infected</match>
     <description>VTC [10] Symantec SEPM phat hien ma doc</description>
     <group>vtc_rule10,</group>

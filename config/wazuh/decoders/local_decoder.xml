@@ -5,8 +5,16 @@
   - fortigate / openvpn: mẫu tối thiểu, viết theo log GIẢ LẬP trong
     scripts/simulate_logs.py. Phải đối chiếu log thật ở GĐ0 và kiểm chứng
     bằng wazuh-logtest trên manager thật ở GĐ1 trước khi dùng vận hành.
-  Regex giữ dạng đơn giản tương thích cả OSRegex của Wazuh lẫn Python re
-  (test_pipeline.py đọc trực tiếp file này để kiểm tra khớp mẫu).
+  Mọi prematch/regex đều khai type="pcre2" (tài liệu Wazuh 4.14,
+  ruleset-xml-syntax/decoders: prematch/regex nhận type osregex|pcre2,
+  mặc định osregex). OSRegex KHÔNG phải PCRE: chỉ hỗ trợ lớp \w \d \s
+  \p và phủ định, +/* chỉ đứng sau biểu thức gạch chéo (\S+ được, .+ và
+  [^"]+ không), không có ?, không alternation trong nhóm, . là dấu chấm
+  literal còn \. mới là ký tự bất kỳ, không có cú pháp literal cho [ ] |.
+  Regex ở đây viết theo PCRE ([^"]+, \[, \|) nên thiếu type="pcre2" là
+  analysisd biên dịch bằng OSRegex và chết lỗi 1452 "Syntax error on
+  regex" (redeploy 20/12/2026, vòng 3). Python re trong test_pipeline.py
+  khớp cùng cú pháp PCRE này.
 
   LUẬT MỘT CẤP (tài liệu Wazuh 4.14, decoders/sibling-decoders):
   decoder con KHÔNG làm cha được — không có decoder "cháu". Bản trước để
@@ -26,24 +34,24 @@
   devname=) trước OpenVPN (prematch openvpn).
 -->
 <decoder name="vtc-envelope">
-  <prematch>^VTC1 </prematch>
-  <regex>^VTC1 device_id=(\S+) source_ip=(\S+) received_at=(\S+) \| </regex>
+  <prematch type="pcre2">^VTC1 </prematch>
+  <regex type="pcre2">^VTC1 device_id=(\S+) source_ip=(\S+) received_at=(\S+) \| </regex>
   <order>vtc.device_id, vtc.source_ip, vtc.received_at</order>
 </decoder>
 
 <decoder name="vtc-fortigate">
   <parent>vtc-envelope</parent>
   <use_own_name>true</use_own_name>
-  <prematch>devname=</prematch>
-  <regex>logdesc="([^"]+)" action="([^"]+)" status="([^"]+)" user="([^"]+)" srcip=(\S+)</regex>
+  <prematch type="pcre2">devname=</prematch>
+  <regex type="pcre2">logdesc="([^"]+)" action="([^"]+)" status="([^"]+)" user="([^"]+)" srcip=(\S+)</regex>
   <order>fortigate.logdesc, fortigate.action, fortigate.status, srcuser, srcip</order>
 </decoder>
 
 <decoder name="vtc-openvpn">
   <parent>vtc-envelope</parent>
   <use_own_name>true</use_own_name>
-  <prematch>openvpn</prematch>
-  <regex>openvpn\[\d+\]: (\S+):\d+ user '([^']+)' (\S+)</regex>
+  <prematch type="pcre2">openvpn</prematch>
+  <regex type="pcre2">openvpn\[\d+\]: (\S+):\d+ user '([^']+)' (\S+)</regex>
   <order>srcip, srcuser, openvpn.result</order>
 </decoder>
 

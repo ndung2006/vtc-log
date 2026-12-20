@@ -74,6 +74,24 @@ Hai lỗi cùng đợt redeploy 20/12/2026 đã sửa trong repo:
   `use_own_name=true` cho decoder con (thiếu nó sự kiện mang tên
   `vtc-envelope`, rules `decoded_as` không khớp). Test offline có
   khẳng định cấu trúc một cấp để không tái phát.
+- **Manager chết ở analysisd vì regex decoder sai phương ngữ**
+  (vòng 3): `ERROR: (1452): Syntax error on regex: '^(.+)
+  openvpn\[\d+\]: ((\S+/)?(\S+):\d+)? ?(.+)$'` rồi
+  `(2101): Parent decoder name invalid: 'vtc-openvpn'`. Regex trong
+  log không trùng nguyên văn regex `vtc-openvpn` trong
+  `local_decoder.xml` — đó là dạng PCRE2 của decoder openvpn có sẵn
+  trong ruleset; điểm chung là cả hai đều viết theo PCRE (`.+`, `?`,
+  `[^"]+`, `\[`, `\|`) trong khi `prematch`/`regex` mặc định biên
+  dịch bằng OSRegex, phương ngữ riêng của Wazuh: `+`/`*` chỉ đứng
+  sau biểu thức gạch chéo (`\S+` được, `.+`/`[^"]+` không), không
+  có `?`, không alternation trong nhóm, `.` là dấu chấm literal.
+  Tên `vtc-openvpn` không xung đột decoder có sẵn (tiền tố `vtc-`);
+  lỗi 2101 là hệ quả decoder không nạp được vì regex hỏng. Đã khai
+  `type="pcre2"` cho mọi `prematch`/`regex` của 3 decoder và mọi
+  thẻ `field` trong `local_rules.xml` (field cũng mặc định osregex,
+  mẫu `^(admin|root|...)$` không hợp lệ OSRegex). Test offline có
+  khẳng định mọi thẻ này đều `type="pcre2"`. Khi viết decoder mới:
+  hoặc khai `type="pcre2"`, hoặc viết thuần OSRegex — đừng trộn.
 
 ## Điều kiện trước khi deploy
 
