@@ -64,6 +64,16 @@ Hai lỗi cùng đợt redeploy 20/12/2026 đã sửa trong repo:
   mà không ghi đè file đã có, nên volume cũ đã có `ossec.conf`
   merge nhưng thiếu file mặc định sẽ tự lành khi redeploy, không
   cần xóa volume.
+- **Manager chết ở analysisd vì decoder lồng hai cấp**:
+  `ERROR: (2101): Parent decoder name invalid: 'vtc-fortigate'` —
+  Wazuh chỉ cho một cấp decoder con, decoder con không làm cha được.
+  `vtc-fortigate-user`/`vtc-fortigate-action` từng là con của
+  `vtc-fortigate` (đã là con của `vtc-envelope`). Đã gộp FortiGate
+  thành một decoder con trực tiếp của `vtc-envelope` với một regex
+  bóc đủ logdesc/action/status/user/srcip, và thêm
+  `use_own_name=true` cho decoder con (thiếu nó sự kiện mang tên
+  `vtc-envelope`, rules `decoded_as` không khớp). Test offline có
+  khẳng định cấu trúc một cấp để không tái phát.
 
 ## Điều kiện trước khi deploy
 

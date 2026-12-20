@@ -40,14 +40,18 @@ def check(name, condition, detail=""):
     print(f"[{status}] {name}" + (f" — {detail}" if detail else ""))
 
 
-def decoder_regexes():
+def decoder_elements():
     path = os.path.join(REPO, "config/wazuh/decoders/local_decoder.xml")
     # File decoder Wazuh gồm nhiều thẻ <decoder> nối tiếp, không có thẻ gốc
     # duy nhất; bọc tạm để parser XML chuẩn đọc được khi test.
     with open(path, encoding="utf-8") as fh:
         root = ET.fromstring(f"<decoders>{fh.read()}</decoders>")
+    return list(root.iter("decoder"))
+
+
+def decoder_regexes():
     regexes = {}
-    for decoder in root.iter("decoder"):
+    for decoder in decoder_elements():
         regex_el = decoder.find("regex")
         if regex_el is not None and regex_el.text:
             regexes[decoder.get("name")] = regex_el.text.strip()
@@ -73,15 +77,42 @@ def main():
               and parsed[0].group(2) == "10.0.2.1",
               f"mau: {simulate_logs.envelope(events[0])[:110]}...")
 
-        # 2. Regex decoder khớp mẫu FortiGate + OpenVPN.
+        # 2. Cấu trúc decoder hợp lệ theo luật một cấp của Wazuh 4.14:
+        # decoder con không làm cha được (analysisd lỗi 2101 nếu lồng cấp),
+        # mọi <parent> phải trỏ tới decoder không có parent, và decoder con
+        # phải use_own_name để rules decoded_as khớp tên riêng.
+        decoders = decoder_elements()
+        parents = {}
+        own_name = {}
+        for decoder in decoders:
+            parent_el = decoder.find("parent")
+            parents[decoder.get("name")] = (
+                parent_el.text.strip()
+                if parent_el is not None and parent_el.text else None)
+            own_el = decoder.find("use_own_name")
+            own_name[decoder.get("name")] = (
+                own_el is not None and (own_el.text or "").strip() == "true")
+        structure_ok = all(
+            parent in parents and parents[parent] is None
+            for parent in parents.values() if parent is not None)
+        own_name_ok = all(
+            own_name[name] for name, parent in parents.items()
+            if parent is not None)
+        check("decoder mot cap: parent khong co parent, con use_own_name",
+              structure_ok and own_name_ok
+              and parents.get("vtc-fortigate") == "vtc-envelope"
+              and parents.get("vtc-openvpn") == "vtc-envelope",
+              f"parents={parents}")
+
+        # 3. Regex decoder khớp mẫu FortiGate + OpenVPN. FortiGate một regex
+        # duy nhất bóc đủ logdesc/action/status/user/srcip (không tách
+        # decoder con vì luật một cấp + sibling khác tên không cùng chạy).
         fg_raw = next(e["raw"] for e in events if e["device_id"] == "fortigate-100d")
         fg_match = re.search(regexes["vtc-fortigate"], fg_raw)
-        fg_user = re.search(regexes["vtc-fortigate-user"], fg_raw)
-        check("decoder FortiGate khop mau (logdesc/user/srcip)",
-              bool(fg_match and fg_user)
-              and fg_match.group(1) == "Admin login failed"
-              and fg_user.group(1) == "admin"
-              and fg_user.group(2) == "10.0.9.50")
+        check("decoder FortiGate khop mau (logdesc/action/status/user/srcip)",
+              bool(fg_match)
+              and fg_match.groups() == ("Admin login failed", "login",
+                                        "failed", "admin", "10.0.9.50"))
         vpn_raw = next(e["raw"] for e in events
                        if e["device_id"] == "openvpn"
                        and "authentication_failed" in e["raw"])
