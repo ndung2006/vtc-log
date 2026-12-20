@@ -16,8 +16,16 @@
 #   merge-ossec.py): logall_json, nhan syslog 15140 tu syslog-ng,
 #   integration custom-telegram.
 # - Reset cau hinh Filebeat da sinh trong volume filebeat-etc ve
-#   ban goc cua image (/etc/filebeat/filebeat.yml) va xoa keystore
-#   cu neu co, truoc khi manager chay cont-init 1-config-filebeat.
+#   trang thai nhu lan dau va xoa keystore cu neu co, truoc khi
+#   manager chay cont-init 1-config-filebeat. Ban goc filebeat.yml
+#   KHONG nam san o /etc/filebeat trong image (init fail exit 1
+#   ngay 20/12/2026 vi doi file do): 0-wazuh-init cua manager moi
+#   chep ban goc tu cay permanent vao volume luc khoi dong (log
+#   "Updating /etc/filebeat/filebeat.yml"). Nen script nay do ban
+#   goc o cac duong dan ung vien trong cay permanent truoc, roi
+#   /etc/filebeat; khong tim thay thi xoa file da sinh trong
+#   volume va de 0-wazuh-init tu chep ban goc nhu lan dung sach,
+#   khong fail.
 #   Redeploy tren volume cu tung treo vo han o buoc do (log dung o
 #   "Configuring SSL verification mode."); script goc 4.14.11 chi
 #   sed filebeat.yml, khong dung keystore, nen co che treo chua
@@ -26,8 +34,8 @@
 #   log/indexer/registry cua Filebeat.
 # Bien moi truong ETC_DIR/SRC_ETC_DIR/DECODERS_DIR/RULES_DIR/
 # MERGE_SCRIPT/FILEBEAT_ETC_DIR/SRC_FILEBEAT_ETC_DIR/
-# FILEBEAT_DATA_DIR chi de test offline tren thu muc tam; deploy
-# that khong dat, dung mac dinh duoi day.
+# SRC_FILEBEAT_CANDIDATES/FILEBEAT_DATA_DIR chi de test offline
+# tren thu muc tam; deploy that khong dat, dung mac dinh duoi day.
 set -eu
 
 ETC="${ETC_DIR:-/mnt/etc}"
@@ -35,7 +43,14 @@ DECODERS="${DECODERS_DIR:-/opt/vtc-log/decoders}"
 RULES="${RULES_DIR:-/opt/vtc-log/rules}"
 MERGE="${MERGE_SCRIPT:-/opt/vtc-log/merge-ossec.py}"
 FB_ETC="${FILEBEAT_ETC_DIR:-/mnt/filebeat-etc}"
-SRC_FB_ETC="${SRC_FILEBEAT_ETC_DIR:-/etc/filebeat}"
+SRC_FB_ETC="${SRC_FILEBEAT_ETC_DIR:-}"
+# Ung vien chua ban goc filebeat.yml/wazuh-template.json trong
+# image, theo thu tu uu tien: cay permanent (noi 0-wazuh-init lay
+# ban goc chep vao volume) truoc, /etc/filebeat sau cung.
+FB_CANDIDATES="${SRC_FILEBEAT_CANDIDATES:-/var/ossec/data_tmp/permanent/etc/filebeat:/var/ossec/data_tmp/permanent/filebeat:/etc/filebeat}"
+if [ -n "$SRC_FB_ETC" ]; then
+    FB_CANDIDATES="$SRC_FB_ETC:$FB_CANDIDATES"
+fi
 FB_DATA="${FILEBEAT_DATA_DIR:-/mnt/filebeat-data}"
 mkdir -p "$ETC" "$FB_ETC" "$FB_DATA"
 
@@ -63,18 +78,36 @@ echo "[init-manager] da bo sung file etc con thieu tu $SRC"
 # file khac trong hai volume (registry/data cua Filebeat, file
 # nguoi dung dat them). rm -rf chi tren dung hai duong dan nay de
 # ca truong hop chung bi bien thanh thu muc cung tu lanh.
-if [ ! -f "$SRC_FB_ETC/filebeat.yml" ]; then
-    echo "[init-manager] thieu $SRC_FB_ETC/filebeat.yml trong image" >&2
-    exit 1
+rm -rf "$FB_ETC/filebeat.yml" "$FB_ETC/wazuh-template.json" \
+    "$FB_ETC/filebeat.keystore" "$FB_DATA/filebeat.keystore"
+# Tim ban goc tung file trong cac ung vien; co thi chep vao volume,
+# khong co thi de trong cho 0-wazuh-init cua manager tu chep nhu
+# lan dung sach. Thieu ban goc khong phai loi cua init nay.
+fb_restored=""
+for fb_file in filebeat.yml wazuh-template.json; do
+    fb_found=""
+    old_ifs="$IFS"; IFS=:
+    for fb_dir in $FB_CANDIDATES; do
+        if [ -n "$fb_dir" ] && [ -f "$fb_dir/$fb_file" ]; then
+            fb_found="$fb_dir/$fb_file"
+            break
+        fi
+    done
+    IFS="$old_ifs"
+    if [ -n "$fb_found" ]; then
+        cp -a "$fb_found" "$FB_ETC/$fb_file"
+        fb_restored="$fb_restored $fb_file($fb_found)"
+    fi
+done
+if [ -f "$FB_ETC/filebeat.yml" ]; then
+    chmod go-w "$FB_ETC/filebeat.yml" || true
 fi
-rm -rf "$FB_ETC/filebeat.yml" "$FB_ETC/filebeat.keystore" \
-    "$FB_DATA/filebeat.keystore"
-cp -a "$SRC_FB_ETC/filebeat.yml" "$FB_ETC/filebeat.yml"
-if [ -f "$SRC_FB_ETC/wazuh-template.json" ]; then
-    cp -a "$SRC_FB_ETC/wazuh-template.json" "$FB_ETC/wazuh-template.json"
+if [ -n "$fb_restored" ]; then
+    echo "[init-manager] da reset cau hinh Filebeat ve ban goc:$fb_restored"
+else
+    echo "[init-manager] khong thay ban goc Filebeat trong image;" \
+        "da xoa file da sinh, 0-wazuh-init se tu chep ban goc"
 fi
-chmod go-w "$FB_ETC/filebeat.yml" || true
-echo "[init-manager] da reset cau hinh Filebeat ve ban goc cua image"
 
 for pair in "$DECODERS:$ETC/decoders" "$RULES:$ETC/rules"; do
     src_dir="${pair%%:*}"

@@ -101,8 +101,10 @@ services:
     networks: [core]
 
   # --- Init 4: merge cấu hình VTC-LOG vào ossec.conf của manager,
-  # đồng thời reset cấu hình Filebeat đã sinh trong volume cũ về bản
-  # gốc của image để 1-config-filebeat chạy như lần đầu mỗi redeploy
+  # đồng thời reset cấu hình Filebeat đã sinh trong volume cũ về
+  # trạng thái lần đầu (dò bản gốc trong cây permanent, không có
+  # thì xóa file đã sinh cho 0-wazuh-init tự chép) để
+  # 1-config-filebeat chạy như lần đầu mỗi redeploy
   # (manager từng treo ở bước này khi redeploy trên volume cũ). ---
   init-manager-config:
     build:

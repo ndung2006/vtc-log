@@ -83,12 +83,24 @@ Hai lỗi cùng đợt redeploy 20/12/2026 đã sửa trong repo:
   chứng được từ log hiện có. Cách sửa an toàn đã áp: 
   `init-manager-config` gắn thêm volume `filebeat-etc` và
   `wazuh-filebeat`, mỗi lần chạy reset đúng `filebeat.yml` +
-  `wazuh-template.json` về bản gốc trong image và xóa
-  `filebeat.keystore` cũ nếu có, giữ nguyên mọi file khác
-  (registry/dữ liệu Filebeat, log, chỉ mục không đụng tới), để
-  `1-config-filebeat` luôn chạy trên trạng thái như lần đầu.
-  Test offline chạy `init-manager.sh` trên thư mục tạm khẳng định
-  chỉ các file đó bị reset/xóa, file sentinel còn nguyên.
+  `wazuh-template.json` và xóa `filebeat.keystore` cũ nếu có,
+  giữ nguyên mọi file khác (registry/dữ liệu Filebeat, log, chỉ
+  mục không đụng tới), để `1-config-filebeat` luôn chạy trên
+  trạng thái như lần đầu. Lưu ý bản gốc `filebeat.yml` **không**
+  nằm sẵn ở `/etc/filebeat` trong image — bản sửa đầu tiên đòi
+  file đó nên init fail exit 1 (`thieu /etc/filebeat/filebeat.yml
+  trong image`, redeploy 20/12/2026); `0-wazuh-init` của manager
+  mới chép bản gốc từ cây permanent vào volume lúc khởi động
+  (log `Updating /etc/filebeat/filebeat.yml`). Vì vậy
+  `init-manager.sh` dò bản gốc ở các đường dẫn ứng viên trong
+  cây permanent (`/var/ossec/data_tmp/permanent/etc/filebeat`,
+  `/var/ossec/data_tmp/permanent/filebeat`) rồi mới tới
+  `/etc/filebeat`; không tìm thấy thì xóa file đã sinh trong
+  volume và để `0-wazuh-init` tự chép bản gốc như lần dựng
+  sạch, không fail. Test offline chạy `init-manager.sh` trên
+  thư mục tạm khẳng định cả ba trường hợp: có bản gốc thì reset
+  về bản gốc, không có bản gốc vẫn thành công và dọn đúng file,
+  file sentinel còn nguyên.
 - **Manager chết ở analysisd vì decoder lồng hai cấp**:
   `ERROR: (2101): Parent decoder name invalid: 'vtc-fortigate'` —
   Wazuh chỉ cho một cấp decoder con, decoder con không làm cha được.

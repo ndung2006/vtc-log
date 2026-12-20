@@ -745,8 +745,48 @@ def main():
             run2 = subprocess.run(["sh", script], env=env,
                                   capture_output=True, text=True)
             final_conf = open(os.path.join(dst, "ossec.conf")).read()
+            fb_yml_reset = open(os.path.join(
+                fb_dst, "filebeat.yml")).read()
+            fb_tmpl_reset = open(os.path.join(
+                fb_dst, "wazuh-template.json")).read()
+            # Lan 3: image khong co ban goc filebeat.yml o dau ca
+            # (deploy that 20/12/2026 init fail exit 1 vi doi
+            # /etc/filebeat/filebeat.yml). Script phai thanh cong,
+            # xoa sach file da sinh + keystore trong volume, giu
+            # sentinel, de 0-wazuh-init tu chep ban goc.
+            os.remove(os.path.join(fb_src, "filebeat.yml"))
+            os.remove(os.path.join(fb_src, "wazuh-template.json"))
+            for stale in (os.path.join(fb_dst, "filebeat.keystore"),
+                          os.path.join(fb_data, "filebeat.keystore")):
+                with open(stale, "w") as fh:
+                    fh.write("keystore-cu")
+            env3 = dict(env, SRC_FILEBEAT_CANDIDATES=fb_src)
+            run3 = subprocess.run(["sh", script], env=env3,
+                                  capture_output=True, text=True)
+            fb_cleared = (
+                not os.path.exists(os.path.join(fb_dst, "filebeat.yml"))
+                and not os.path.exists(os.path.join(
+                    fb_dst, "wazuh-template.json"))
+                and not os.path.exists(os.path.join(
+                    fb_dst, "filebeat.keystore"))
+                and not os.path.exists(os.path.join(
+                    fb_data, "filebeat.keystore")))
+            # Lan 4: ban goc nam trong cay permanent (ung vien dau
+            # tien) thi phai duoc chep vao volume.
+            fb_perm = os.path.join(tmp, "permanent-filebeat")
+            os.makedirs(fb_perm)
+            with open(os.path.join(fb_perm, "filebeat.yml"), "w") as fh:
+                fh.write("# ban goc permanent\n")
+            env4 = dict(env, SRC_FILEBEAT_CANDIDATES=fb_perm + ":" + fb_src)
+            run4 = subprocess.run(["sh", script], env=env4,
+                                  capture_output=True, text=True)
             check("init-manager tu lanh etc, reset Filebeat, idempotent",
                   run1.returncode == 0 and run2.returncode == 0
+                  and run3.returncode == 0 and fb_cleared
+                  and run4.returncode == 0
+                  and open(os.path.join(
+                      fb_dst, "filebeat.yml")).read()
+                      == "# ban goc permanent\n"
                   and healed == "integratord.level=1\n"
                   and open(os.path.join(
                       dst, "internal_options.conf")).read()
@@ -758,23 +798,16 @@ def main():
                       dst, "rules/local_rules.xml"))
                   and final_conf.count("<port>15140</port>") == 1
                   and final_conf.count("custom-telegram") == 1
-                  and open(os.path.join(
-                      fb_dst, "filebeat.yml")).read()
-                      == "#username:\n#password:\n"
-                  and open(os.path.join(
-                      fb_dst, "wazuh-template.json")).read()
-                      == '{"template": "goc"}\n'
-                  and not os.path.exists(os.path.join(
-                      fb_dst, "filebeat.keystore"))
-                  and not os.path.exists(os.path.join(
-                      fb_data, "filebeat.keystore"))
+                  and fb_yml_reset == "#username:\n#password:\n"
+                  and fb_tmpl_reset == '{"template": "goc"}\n' 
                   and open(os.path.join(
                       fb_dst, "giu-nguyen.txt")).read()
                       == "etc-sentinel"
                   and open(os.path.join(
                       fb_data, "registry.json")).read()
                       == "data-sentinel",
-                  f"rc={run1.returncode}/{run2.returncode}")
+                  f"rc={run1.returncode}/{run2.returncode}/"
+                  f"{run3.returncode}/{run4.returncode}")
 
 
     passed = sum(RESULTS)
