@@ -481,7 +481,7 @@ def main():
                 and not any(v.startswith("/data") for v in all_volumes)
                 and "1g" in str(csvcs["wazuh.indexer"]["environment"]
                                 ["OPENSEARCH_JAVA_OPTS"])
-                and "0.0.5" in csvcs["init-wazuh-certs"]["image"]
+                and "0.0.5" in str(csvcs["init-wazuh-certs"]["build"]["args"])
                 and "latest" not in coolify_text
                 and pw_env and all(v.startswith("${") for v in pw_env)
                 and "SecretPassword" not in coolify_text)
@@ -490,6 +490,42 @@ def main():
             coolify_ok, coolify_detail = False, "thieu PyYAML (CI cai pyyaml)"
         check("coolify compose: lat cat du, cong dung, khong secret ghi cung",
               coolify_ok, coolify_detail)
+
+        # 20b. Coolify bien bind-mount file don le thanh thu muc (deploy
+        # dau 20/12/2026 init-wazuh-certs chet): compose Coolify khong
+        # con mount file tu repo, cau hinh bake vao image qua Dockerfile.
+        try:
+            file_mounts = [v for v in all_volumes
+                           if v.startswith("./")
+                           and os.path.isfile(os.path.join(
+                               REPO, v.split(":")[0][2:]))]
+            bake_expect = {
+                "config/coolify/Dockerfile.certs-generator":
+                    "COPY config/wazuh/certs.yml /config/certs.yml",
+                "config/coolify/Dockerfile.init-indexer-users":
+                    "/tmpl/internal_users.yml.tmpl",
+                "config/coolify/Dockerfile.init-manager":
+                    "/opt/vtc-log/merge-ossec.py",
+                "config/coolify/Dockerfile.syslog-ng":
+                    "COPY config/syslog-ng/syslog-ng.conf "
+                    "/etc/syslog-ng/syslog-ng.conf",
+                "config/coolify/Dockerfile.indexer":
+                    "/usr/share/wazuh-indexer/config/opensearch.yml",
+                "config/coolify/Dockerfile.dashboard":
+                    "/usr/share/wazuh-dashboard/config/"
+                    "opensearch_dashboards.yml",
+                "config/snmptrapd/Dockerfile":
+                    "COPY snmptrapd.conf /etc/snmp/snmptrapd.conf",
+            }
+            bake_ok = not file_mounts
+            for df, needle in bake_expect.items():
+                with open(os.path.join(REPO, df), encoding="utf-8") as fh:
+                    bake_ok = bake_ok and needle in fh.read()
+            bake_detail = f"file_mounts={file_mounts}, {len(bake_expect)} Dockerfile bake"
+        except Exception as exc:  # noqa: BLE001
+            bake_ok, bake_detail = False, f"loi doc file: {exc}"
+        check("coolify: khong bind-mount file, cau hinh bake vao image",
+              bake_ok, bake_detail)
 
         # 21. merge-ossec.py: idempotent tren ossec.conf mau, giu remote
         # secure mac dinh, khong nhan doi global/remote/integration.

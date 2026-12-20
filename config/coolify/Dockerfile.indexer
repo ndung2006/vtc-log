@@ -1,0 +1,4 @@
+# Wazuh indexer ban thu Coolify: opensearch.yml bake vao image.
+ARG WAZUH_VERSION=4.14.11
+FROM wazuh/wazuh-indexer:${WAZUH_VERSION}
+COPY config/wazuh/indexer/wazuh.indexer.yml /usr/share/wazuh-indexer/config/opensearch.yml

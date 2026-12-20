@@ -6,7 +6,7 @@ log ATTT for VTC Digital
 > watchdog luật 11/12, alert-relay Telegram có lọc nội dung + hàng đợi đĩa,
 > vòng đời log gốc (nén/khóa bất biến/xóa hết hạn), policy ISM 90/30 ngày,
 > tạo 3 vai nội bộ, script chuẩn bị máy mới, CI trên GitHub.
-> Test offline 31/31 PASS (`python3 scripts/test_pipeline.py`).
+> Test offline 32/32 PASS (`python3 scripts/test_pipeline.py`).
 > Chưa phải hệ thống chạy thật: chưa dựng trên máy thật, tag image đã kiểm chứng 19/12/2026
 > (chưa ghim digest, làm khi kéo image lần đầu trên máy mới), chưa nối nguồn log thật, chưa chạy docker/Wazuh thật
 > (syslog-ng -s, wazuh-logtest, compose up, API indexer thật đều chờ máy mới).

@@ -15,7 +15,21 @@ File compose của bản thử: `docker-compose.coolify.yml` ở gốc repo.
 Khác bản chính thức: bỏ proxy nginx 443 (Traefik của Coolify giữ
 80/443), bỏ backup restic + node-exporter, named volume thay bind
 mount `/data`, giới hạn tài nguyên nhỏ cho máy dev 16 GB dùng chung (indexer heap 1g/mem 2560M,
-manager 2G, dashboard 1G, syslog-ng 512M, còn lại 256–512M).
+manager 1536M, dashboard 768M, syslog-ng 256M, còn lại 256–512M).
+
+**Không bind-mount file đơn lẻ trên Coolify.** Coolify biến mount
+một file từ repo (vd `./config/wazuh/certs.yml:/config/certs.yml`)
+thành thư mục, làm container chết lúc khởi động — deploy đầu tiên
+20/12/2026 `init-wazuh-certs` exit 1 với log `cp: omitting
+directory '/config/certs.yml'` + `ERROR: Config file not found.`
+Vì vậy mọi file cấu hình của bản thử bake vào image bằng
+`config/coolify/Dockerfile.*` (certs.yml, script init +
+internal_users template, syslog-ng.conf, opensearch.yml,
+opensearch_dashboards.yml; snmptrapd.conf bake trong
+`config/snmptrapd/Dockerfile`). Chỉ bind-mount thư mục
+(decoders/rules/integrations/scripts/inventory/ism). Hệ quả vận
+hành: đổi cấu hình là sửa repo, push GitHub rồi **redeploy để
+Coolify build lại image**, sửa file trên host không có tác dụng.
 
 ## Điều kiện trước khi deploy
 

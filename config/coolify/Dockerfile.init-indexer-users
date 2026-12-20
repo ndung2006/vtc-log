@@ -1,0 +1,6 @@
+# Init internal_users.yml: script + template bake vao image indexer
+# de dung hash.sh di kem. Build context la goc repo.
+ARG WAZUH_VERSION=4.14.11
+FROM wazuh/wazuh-indexer:${WAZUH_VERSION}
+COPY config/coolify/init-indexer-users.sh /opt/vtc-log/init-indexer-users.sh
+COPY config/wazuh/indexer/internal_users.yml.tmpl /tmpl/internal_users.yml.tmpl

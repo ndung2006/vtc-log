@@ -5,6 +5,9 @@ FROM alpine:${ALPINE_VERSION}
 RUN apk add --no-cache net-snmp python3
 COPY trap-handler.py /usr/local/bin/trap-handler.py
 RUN chmod +x /usr/local/bin/trap-handler.py
+# Cau hinh bake vao image: ban Coolify khong bind-mount file don le
+# duoc; compose chinh thuc/gd0 mount de len van chay binh thuong.
+COPY snmptrapd.conf /etc/snmp/snmptrapd.conf
 EXPOSE 162/udp
 # -f foreground, -Lo log ra stdout, -C không đọc config mặc định ngoài file gắn vào
 CMD ["snmptrapd", "-f", "-Lo", "-C", "-c", "/etc/snmp/snmptrapd.conf", "udp:162"]

@@ -1,0 +1,7 @@
+# Cert generator cho ban thu Coolify: certs.yml bake vao image.
+# Coolify bien bind-mount file don le thanh thu muc nen khong mount
+# ./config/wazuh/certs.yml:/config/certs.yml duoc (deploy 20/12/2026
+# loi "cp: omitting directory /config/certs.yml").
+ARG CERTS_GENERATOR_VERSION=0.0.5
+FROM wazuh/wazuh-certs-generator:${CERTS_GENERATOR_VERSION}
+COPY config/wazuh/certs.yml /config/certs.yml
