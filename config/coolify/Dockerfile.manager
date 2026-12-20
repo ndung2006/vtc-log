@@ -9,3 +9,15 @@ ARG WAZUH_VERSION=4.14.11
 FROM wazuh/wazuh-manager:${WAZUH_VERSION}
 COPY config/wazuh/integrations/custom-telegram.py /var/ossec/data_tmp/permanent/var/ossec/integrations/custom-telegram.py
 RUN chmod 755 /var/ossec/data_tmp/permanent/var/ossec/integrations/custom-telegram.py
+# Bat filebeat archives trong ban goc filebeat.yml cua image (mac
+# dinh tat, chi alerts len indexer). 0-wazuh-init chep ban goc nay
+# vao volume /etc/filebeat khi dung sach; init-manager cung bat lai
+# tren ban da reset. Khong thay file ung vien nao thi bo qua, khong
+# lam fail build (duong dan permanent doi theo phien ban Wazuh).
+RUN for f in /var/ossec/data_tmp/permanent/etc/filebeat/filebeat.yml \
+             /var/ossec/data_tmp/permanent/filebeat/filebeat.yml \
+             /etc/filebeat/filebeat.yml; do \
+      if [ -f "$f" ]; then \
+        awk '/^    archives:/ { x=1 } x && /enabled:/ { sub(/false/, "true"); x=0 } { print }' "$f" > "$f.tmp" && mv "$f.tmp" "$f" && echo "archives enabled: $f"; \
+      fi; \
+    done; true

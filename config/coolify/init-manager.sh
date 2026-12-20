@@ -100,7 +100,18 @@ for fb_file in filebeat.yml wazuh-template.json; do
     fi
 done
 if [ -f "$FB_ETC/filebeat.yml" ]; then
+    # Bat archives: mac dinh filebeat.yml tat archives, chi day
+    # alerts len indexer; thiet ke can archives 14-30 ngay de tim
+    # kiem (vấp 20/12/2026: archives.json co ghi nhung khong co
+    # index wazuh-archives-*). Ban goc trong image manager cung
+    # duoc va o Dockerfile.manager cho truong hop 0-wazuh-init
+    # tu chep ban goc khi init khong tim thay ung vien.
+    awk '/^    archives:/ { f=1 }
+         f && /enabled:/ { sub(/false/, "true"); f=0 }
+         { print }' "$FB_ETC/filebeat.yml" > "$FB_ETC/filebeat.yml.tmp"
+    mv "$FB_ETC/filebeat.yml.tmp" "$FB_ETC/filebeat.yml"
     chmod go-w "$FB_ETC/filebeat.yml" || true
+    echo "[init-manager] da bat filebeat archives"
 fi
 if [ -n "$fb_restored" ]; then
     echo "[init-manager] da reset cau hinh Filebeat ve ban goc:$fb_restored"

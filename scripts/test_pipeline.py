@@ -659,6 +659,15 @@ def main():
                   text.count("flags(no-parse")
                   == text.count("flags(no-parse store-raw-message)"))
 
+        # 20d. Filebeat archives phai bat ca o init lan ban goc image.
+        init_mgr = open(os.path.join(REPO, "config/coolify/init-manager.sh"),
+                        encoding="utf-8").read()
+        docker_mgr = open(os.path.join(REPO, "config/coolify/Dockerfile.manager"),
+                          encoding="utf-8").read()
+        check("coolify: filebeat archives bat o init + image manager",
+              "da bat filebeat archives" in init_mgr
+              and "archives enabled" in docker_mgr)
+
         # 21. merge-ossec.py: idempotent tren ossec.conf mau, giu remote
         # secure mac dinh, khong nhan doi global/remote/integration.
         merge_mod = load_module("merge_ossec", "config/coolify/merge-ossec.py")
