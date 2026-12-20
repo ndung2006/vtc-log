@@ -13,11 +13,16 @@
 # - Giới hạn tài nguyên nhỏ để không đè project khác trên máy dev
 #   16 GB: indexer heap 1g/mem 2560M, manager 1536M, dashboard
 #   768M, syslog-ng 256M (tổng khoảng 5,6 GB).
-# - KHÔNG bind-mount file đơn lẻ từ repo: Coolify biến mount file
-#   thành thư mục (deploy đầu 20/12/2026 init-wazuh-certs chết vì
-#   /config/certs.yml thành thư mục). Mọi file cấu hình bake vào
-#   image qua config/coolify/Dockerfile.*; đổi cấu hình là sửa repo,
-#   push rồi redeploy để build lại. Bind-mount thư mục vẫn dùng.
+# - KHÔNG bind-mount gì từ repo, kể cả thư mục: Coolify biến mount
+#   file đơn lẻ thành thư mục (deploy đầu 20/12/2026 init-wazuh-certs
+#   chết vì /config/certs.yml thành thư mục) và không cấp bind-mount
+#   thư mục (redeploy cùng ngày decoders/rules/integrations/scripts/
+#   inventory/ism thành volume rỗng/không ghi được, manager chết ở
+#   entrypoint). Mọi cấu hình bake vào image qua
+#   config/coolify/Dockerfile.* (custom-telegram.py vào cây
+#   permanent của manager, decoders/rules vào image init-manager,
+#   scripts/inventory/ism vào image integrity); đổi cấu hình là sửa
+#   repo, push rồi redeploy để build lại.
 #   CHỈNH THEO RAM THẬT của máy dev qua biến môi trường Coolify
 #   (INDEXER_HEAP, INDEXER_MEMORY, MANAGER_MEMORY, DASHBOARD_MEMORY,
 #   SYSLOGNG_MEMORY) trước khi deploy nếu máy ít RAM.
@@ -207,7 +212,14 @@ services:
       start_period: 90s
 
   wazuh.manager:
-    image: wazuh/wazuh-manager:${WAZUH_VERSION:-4.14.11}
+    # Bake custom-telegram.py vao cay permanent cua image
+    # (config/coolify/Dockerfile.manager); decoders/rules do
+    # init-manager-config chep vao volume etc.
+    build:
+      context: .
+      dockerfile: config/coolify/Dockerfile.manager
+      args:
+        WAZUH_VERSION: ${WAZUH_VERSION:-4.14.11}
     restart: unless-stopped
     logging: *default-logging
     hostname: wazuh.manager
@@ -235,9 +247,10 @@ services:
       - wazuh-api:/var/ossec/api/configuration
       - wazuh-multigroups:/var/ossec/var/multigroups
       - wazuh-filebeat:/var/lib/filebeat
-      - ./config/wazuh/decoders:/var/ossec/etc/decoders:ro
-      - ./config/wazuh/rules:/var/ossec/etc/rules:ro
-      - ./config/wazuh/integrations:/var/ossec/integrations:ro
+      # Thieu volume nay thi 1-config-filebeat chet: sed khong doc
+      # duoc /etc/filebeat/filebeat.yml (mau single-node chinh thuc
+      # co ca filebeat_etc:/etc/filebeat va filebeat_var).
+      - filebeat-etc:/etc/filebeat
       - manager-certs:/etc/ssl:ro
     networks: [core]
     depends_on:
@@ -303,8 +316,10 @@ services:
       start_period: 60s
 
   integrity:
+    # scripts/inventory/ism bake vao image (context goc repo).
     build:
-      context: ./config/integrity
+      context: .
+      dockerfile: config/coolify/Dockerfile.integrity
       args:
         ALPINE_VERSION: ${ALPINE_VERSION:-3.24.4}
     restart: unless-stopped
@@ -323,9 +338,6 @@ services:
       - manifest-data:/manifest
       - wazuh-logs:/wazuh-logs:ro
       - indexer-data:/index:ro
-      - ./scripts:/opt/vtc-log/scripts:ro
-      - ./inventory:/opt/vtc-log/inventory:ro
-      - ./config/wazuh/ism:/opt/vtc-log/config/wazuh/ism:ro
     networks: [core]
     deploy:
       resources:
@@ -383,6 +395,7 @@ volumes:
   wazuh-api:
   wazuh-multigroups:
   wazuh-filebeat:
+  filebeat-etc:
   raw-data:
   manifest-data:
   syslogng-buffer:

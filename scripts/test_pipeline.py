@@ -491,14 +491,13 @@ def main():
         check("coolify compose: lat cat du, cong dung, khong secret ghi cung",
               coolify_ok, coolify_detail)
 
-        # 20b. Coolify bien bind-mount file don le thanh thu muc (deploy
-        # dau 20/12/2026 init-wazuh-certs chet): compose Coolify khong
-        # con mount file tu repo, cau hinh bake vao image qua Dockerfile.
+        # 20b. Coolify khong cap bind-mount tu repo, ke ca thu muc
+        # (deploy 20/12/2026: file don le thanh thu muc, thu muc thanh
+        # volume rong): compose Coolify khong con volume nguon ./ nao,
+        # cau hinh bake vao image qua Dockerfile.
         try:
             file_mounts = [v for v in all_volumes
-                           if v.startswith("./")
-                           and os.path.isfile(os.path.join(
-                               REPO, v.split(":")[0][2:]))]
+                           if v.startswith("./")]
             bake_expect = {
                 "config/coolify/Dockerfile.certs-generator":
                     "COPY config/wazuh/certs.yml /config/certs.yml",
@@ -516,15 +515,24 @@ def main():
                     "opensearch_dashboards.yml",
                 "config/snmptrapd/Dockerfile":
                     "COPY snmptrapd.conf /etc/snmp/snmptrapd.conf",
+                "config/coolify/Dockerfile.manager":
+                    "/var/ossec/data_tmp/permanent/var/ossec/"
+                    "integrations/custom-telegram.py",
+                "config/coolify/Dockerfile.init-manager":
+                    "COPY config/wazuh/decoders/ /opt/vtc-log/decoders/",
+                "config/coolify/Dockerfile.integrity":
+                    "COPY scripts/ /opt/vtc-log/scripts/",
             }
-            bake_ok = not file_mounts
+            bake_ok = (not file_mounts
+                       and "filebeat-etc:/etc/filebeat" in all_volumes
+                       and "filebeat-etc" in coolify["volumes"])
             for df, needle in bake_expect.items():
                 with open(os.path.join(REPO, df), encoding="utf-8") as fh:
                     bake_ok = bake_ok and needle in fh.read()
             bake_detail = f"file_mounts={file_mounts}, {len(bake_expect)} Dockerfile bake"
         except Exception as exc:  # noqa: BLE001
             bake_ok, bake_detail = False, f"loi doc file: {exc}"
-        check("coolify: khong bind-mount file, cau hinh bake vao image",
+        check("coolify: khong bind-mount ./, cau hinh bake vao image",
               bake_ok, bake_detail)
 
         # 21. merge-ossec.py: idempotent tren ossec.conf mau, giu remote
@@ -592,6 +600,85 @@ def main():
         check("internal_users template khong hash that, config Wazuh hop le",
               config_ok and sh_ok,
               "admin+kibanaserver placeholder, cert dung duong dan")
+
+        # 23. syslog-ng: hai destination cung dich wazuh.manager:15140
+        # phai co persist-name tuong minh khac nhau (ten tu dong trung
+        # nhau lam syslog-ng chet khi parse, deploy 20/12/2026);
+        # Dockerfile.syslog-ng entrypoint thang, khong wrapper in env.
+        main_conf = open(os.path.join(
+            REPO, "config/syslog-ng/syslog-ng.conf"),
+            encoding="utf-8").read()
+        kh_conf = open(os.path.join(
+            REPO, "collector-kh/syslog-ng.conf"),
+            encoding="utf-8").read()
+        syslog_df = open(os.path.join(
+            REPO, "config/coolify/Dockerfile.syslog-ng"),
+            encoding="utf-8").read()
+        check("syslog-ng persist-name tuong minh, entrypoint khong dump env",
+              'persist-name("d_wazuh")' in main_conf
+              and 'persist-name("d_wazuh_passthrough")' in main_conf
+              and 'persist-name("d_hanoi")' in kh_conf
+              and 'ENTRYPOINT ["syslog-ng", "-F", "--stderr", "-f", '
+                  '"/etc/syslog-ng/syslog-ng.conf"]' in syslog_df
+              and "CMD []" in syslog_df,
+              "d_wazuh + d_wazuh_passthrough + d_hanoi")
+
+        # 24. init-manager.sh tren thu muc tam: volume etc da co
+        # ossec.conf merge nhung thieu internal_options.conf phai tu
+        # lanh (chep bo sung tu cay permanent, khong ghi de file da
+        # co), decoders/rules bake chep vao etc, chay lai idempotent.
+        with tempfile.TemporaryDirectory() as tmp:
+            src = os.path.join(tmp, "permanent-etc")
+            dst = os.path.join(tmp, "volume-etc")
+            dec = os.path.join(tmp, "decoders")
+            rul = os.path.join(tmp, "rules")
+            for d in (src, dst, dec, rul):
+                os.makedirs(d)
+            with open(os.path.join(src, "ossec.conf"), "w") as fh:
+                fh.write(sample_conf)
+            with open(os.path.join(src, "internal_options.conf"),
+                      "w") as fh:
+                fh.write("integratord.level=1\n")
+            with open(os.path.join(dst, "ossec.conf"), "w") as fh:
+                fh.write(merged_once)
+            with open(os.path.join(dec, "local_decoder.xml"), "w") as fh:
+                fh.write("<decoder/>\n")
+            with open(os.path.join(rul, "local_rules.xml"), "w") as fh:
+                fh.write("<group/>\n")
+            env = dict(os.environ, ETC_DIR=dst, SRC_ETC_DIR=src,
+                       DECODERS_DIR=dec, RULES_DIR=rul,
+                       MERGE_SCRIPT=os.path.join(
+                           REPO, "config/coolify/merge-ossec.py"))
+            script = os.path.join(REPO, "config/coolify/init-manager.sh")
+            run1 = subprocess.run(["sh", script], env=env,
+                                  capture_output=True, text=True)
+            healed = open(os.path.join(
+                dst, "internal_options.conf")).read()
+            # Sua tay file da co + decoder moi, chay lai: file sua tay
+            # giu nguyen, decoder cap nhat, ossec.conf khong nhan doi.
+            with open(os.path.join(dst, "internal_options.conf"),
+                      "w") as fh:
+                fh.write("integratord.level=2\n")
+            with open(os.path.join(dec, "local_decoder.xml"), "w") as fh:
+                fh.write("<decoder>v2</decoder>\n")
+            run2 = subprocess.run(["sh", script], env=env,
+                                  capture_output=True, text=True)
+            final_conf = open(os.path.join(dst, "ossec.conf")).read()
+            check("init-manager tu lanh etc thieu, khong ghi de, idempotent",
+                  run1.returncode == 0 and run2.returncode == 0
+                  and healed == "integratord.level=1\n"
+                  and open(os.path.join(
+                      dst, "internal_options.conf")).read()
+                      == "integratord.level=2\n"
+                  and open(os.path.join(
+                      dst, "decoders/local_decoder.xml")).read()
+                      == "<decoder>v2</decoder>\n"
+                  and os.path.isfile(os.path.join(
+                      dst, "rules/local_rules.xml"))
+                  and final_conf.count("<port>15140</port>") == 1
+                  and final_conf.count("custom-telegram") == 1,
+                  f"rc={run1.returncode}/{run2.returncode}")
+
 
     passed = sum(RESULTS)
     print(f"\nKet qua: {passed}/{len(RESULTS)} PASS")

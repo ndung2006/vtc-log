@@ -17,19 +17,53 @@ Khác bản chính thức: bỏ proxy nginx 443 (Traefik của Coolify giữ
 mount `/data`, giới hạn tài nguyên nhỏ cho máy dev 16 GB dùng chung (indexer heap 1g/mem 2560M,
 manager 1536M, dashboard 768M, syslog-ng 256M, còn lại 256–512M).
 
-**Không bind-mount file đơn lẻ trên Coolify.** Coolify biến mount
-một file từ repo (vd `./config/wazuh/certs.yml:/config/certs.yml`)
-thành thư mục, làm container chết lúc khởi động — deploy đầu tiên
-20/12/2026 `init-wazuh-certs` exit 1 với log `cp: omitting
-directory '/config/certs.yml'` + `ERROR: Config file not found.`
-Vì vậy mọi file cấu hình của bản thử bake vào image bằng
-`config/coolify/Dockerfile.*` (certs.yml, script init +
-internal_users template, syslog-ng.conf, opensearch.yml,
-opensearch_dashboards.yml; snmptrapd.conf bake trong
-`config/snmptrapd/Dockerfile`). Chỉ bind-mount thư mục
-(decoders/rules/integrations/scripts/inventory/ism). Hệ quả vận
-hành: đổi cấu hình là sửa repo, push GitHub rồi **redeploy để
-Coolify build lại image**, sửa file trên host không có tác dụng.
+**Không bind-mount gì từ repo trên Coolify, kể cả thư mục.**
+Coolify biến mount một file từ repo (vd
+`./config/wazuh/certs.yml:/config/certs.yml`) thành thư mục, làm
+container chết lúc khởi động — deploy đầu tiên 20/12/2026
+`init-wazuh-certs` exit 1 với log `cp: omitting directory
+'/config/certs.yml'` + `ERROR: Config file not found.` Redeploy
+cùng ngày cho thấy bind-mount **thư mục** cũng không được cấp:
+decoders/rules/integrations của manager và scripts/inventory/ism
+của integrity thành volume rỗng/không ghi được, entrypoint manager
+chết ở `0-wazuh-init` khi chép integrations. Vì vậy mọi cấu hình
+của bản thử bake vào image bằng `config/coolify/Dockerfile.*`
+(certs.yml, script init + internal_users template, syslog-ng.conf,
+opensearch.yml, opensearch_dashboards.yml; `custom-telegram.py`
+bake vào cây permanent của image manager để entrypoint tự cài đặt,
+decoders/rules bake vào image init-manager để init chép vào volume
+etc mỗi lần chạy, scripts/inventory/ism bake vào image integrity;
+snmptrapd.conf bake trong `config/snmptrapd/Dockerfile`). Compose
+Coolify không còn volume nguồn `./` nào — test offline khẳng định
+điều này. Hệ quả vận hành: đổi cấu hình là sửa repo, push GitHub
+rồi **redeploy để Coolify build lại image**, sửa file trên host
+không có tác dụng.
+
+Hai lỗi cùng đợt redeploy 20/12/2026 đã sửa trong repo:
+
+- **syslog-ng chết khi parse config**: hai destination `d_wazuh` và
+  `d_wazuh_passthrough` cùng trỏ `wazuh.manager:15140` nên
+  persist-name tự động trùng nhau (`Automatic assignment of persist
+  names failed`). Đã đặt `persist-name()` tường minh khác nhau cho
+  cả hai (và `d_hanoi` ở collector Khánh Hòa; cấu hình GĐ0 chỉ có
+  destination file khác tên, không trùng). Đồng thời
+  `Dockerfile.syslog-ng` đặt entrypoint riêng chạy thẳng
+  `syslog-ng -F --stderr -f /etc/syslog-ng/syslog-ng.conf`, bỏ
+  wrapper mặc định của image balabit vốn in toàn bộ biến môi trường
+  ra log mỗi lần start (đã lộ mật khẩu thử trong log container —
+  mật khẩu thử phải xoay sau sự cố này, và log cũ coi như đã lộ).
+- **Manager chết ở entrypoint s6**: ngoài integrations rỗng ở trên,
+  `1-config-filebeat` không đọc được `/etc/filebeat/filebeat.yml`
+  vì compose thiếu volume `filebeat-etc:/etc/filebeat` (mẫu
+  single-node chính thức có cả `filebeat_etc` và `filebeat_var`),
+  và integratord thiếu `etc/internal_options.conf` trong volume
+  `wazuh-etc`. Đã thêm volume filebeat-etc; `init-manager.sh` lấy
+  etc mặc định từ cây permanent của image
+  (`/var/ossec/data_tmp/permanent/var/ossec/etc`, fallback
+  `/var/ossec/etc`) và chép bổ sung mọi file còn thiếu vào volume
+  mà không ghi đè file đã có, nên volume cũ đã có `ossec.conf`
+  merge nhưng thiếu file mặc định sẽ tự lành khi redeploy, không
+  cần xóa volume.
 
 ## Điều kiện trước khi deploy
 
@@ -124,10 +158,12 @@ hoặc đổi bằng API bảo mật của indexer.
 3. `init-indexer-users` băm mật khẩu từ biến môi trường, ghi
    `internal_users.yml` (admin + kibanaserver, không tài khoản demo)
    vào volume `indexer-security`.
-4. `init-manager-config` chép etc mặc định của image manager vào
-   volume `wazuh-etc` (lần đầu) rồi merge cấu hình VTC-LOG vào
-   `ossec.conf` (`logall_json`, nhận syslog TCP 15140 từ syslog-ng,
-   integration `custom-telegram`; idempotent).
+4. `init-manager-config` chép bổ sung file etc mặc định còn thiếu
+   từ cây permanent của image manager vào volume `wazuh-etc` (không
+   ghi đè file đã có), cập nhật decoders/rules bake trong image vào
+   volume, rồi merge cấu hình VTC-LOG vào `ossec.conf`
+   (`logall_json`, nhận syslog TCP 15140 từ syslog-ng, integration
+   `custom-telegram`; idempotent).
 5. `wazuh.indexer` khởi động, healthy khi `https://127.0.0.1:9200`
    trả lời (lần đầu có thể 2–5 phút).
 6. `wazuh.manager` chờ indexer healthy, rồi `wazuh.dashboard` chờ cả

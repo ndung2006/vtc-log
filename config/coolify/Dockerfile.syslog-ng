@@ -1,5 +1,11 @@
 # syslog-ng ban thu Coolify: cau hinh bake vao image (Coolify khong
-# bind-mount file don le). Cert TLS van o volume /etc/syslog-ng/certs.
+# bind-mount tu repo). Cert TLS van o volume /etc/syslog-ng/certs.
+# Entrypoint rieng chay thang syslog-ng foreground (-F), log noi bo ra
+# stderr (--stderr), file cau hinh tuong minh (-f): wrapper mac dinh
+# cua image balabit in toan bo bien moi truong ra log moi lan start
+# (deploy 20/12/2026 da lo mat khau thu trong log container).
 ARG SYSLOGNG_VERSION=4.13.1
 FROM balabit/syslog-ng:${SYSLOGNG_VERSION}
 COPY config/syslog-ng/syslog-ng.conf /etc/syslog-ng/syslog-ng.conf
+ENTRYPOINT ["syslog-ng", "-F", "--stderr", "-f", "/etc/syslog-ng/syslog-ng.conf"]
+CMD []

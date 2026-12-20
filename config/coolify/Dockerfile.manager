@@ -1,0 +1,11 @@
+# Wazuh manager ban thu Coolify: khong bind-mount tu repo (Coolify
+# khong cap ca bind-mount thu muc, thanh volume rong/khong ghi duoc -
+# deploy 20/12/2026 entrypoint 0-wazuh-init chet khi chep integrations).
+# custom-telegram.py bake vao cay permanent cua image de chinh
+# entrypoint 0-wazuh-init chep sang /var/ossec/integrations nhu cac
+# integration mac dinh. Decoders/rules bake vao image init-manager
+# (Dockerfile.init-manager) de init chep vao volume etc moi lan chay.
+ARG WAZUH_VERSION=4.14.11
+FROM wazuh/wazuh-manager:${WAZUH_VERSION}
+COPY config/wazuh/integrations/custom-telegram.py /var/ossec/data_tmp/permanent/var/ossec/integrations/custom-telegram.py
+RUN chmod 755 /var/ossec/data_tmp/permanent/var/ossec/integrations/custom-telegram.py

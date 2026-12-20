@@ -1,0 +1,14 @@
+# Integrity ban thu Coolify: scripts/inventory/ism bake vao image
+# (Coolify khong cap bind-mount thu muc tu repo). Build context la
+# goc repo. Ban chinh thuc van dung config/integrity/Dockerfile +
+# bind-mount tren may rieng.
+ARG ALPINE_VERSION=3.24.4
+FROM alpine:${ALPINE_VERSION}
+RUN apk add --no-cache python3 tzdata
+COPY config/integrity/crontab /etc/crontabs/root
+COPY config/integrity/run-daily.sh /usr/local/bin/run-daily.sh
+COPY scripts/ /opt/vtc-log/scripts/
+COPY inventory/ /opt/vtc-log/inventory/
+COPY config/wazuh/ism/ /opt/vtc-log/config/wazuh/ism/
+RUN chmod +x /usr/local/bin/run-daily.sh
+CMD ["crond", "-f", "-l", "2"]

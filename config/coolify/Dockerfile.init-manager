@@ -4,3 +4,7 @@ ARG WAZUH_VERSION=4.14.11
 FROM wazuh/wazuh-manager:${WAZUH_VERSION}
 COPY config/coolify/init-manager.sh /opt/vtc-log/init-manager.sh
 COPY config/coolify/merge-ossec.py /opt/vtc-log/merge-ossec.py
+# Decoders/rules bake san: init-manager.sh chep vao volume etc
+# ($ETC/decoders, $ETC/rules) moi lan chay, redeploy nhan ban moi.
+COPY config/wazuh/decoders/ /opt/vtc-log/decoders/
+COPY config/wazuh/rules/ /opt/vtc-log/rules/
