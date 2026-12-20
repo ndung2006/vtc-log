@@ -32,6 +32,12 @@
   (vtc-envelope) và rules decoded_as vtc-fortigate/vtc-openvpn không khớp.
   Thứ tự xét decoder con theo thứ tự khai báo: FortiGate (prematch
   devname=) trước OpenVPN (prematch openvpn).
+  Tài khoản đăng nhập bóc vào trường tĩnh "user" (alias của dstuser,
+  tài liệu decoders mục order) chứ không phải "srcuser": rules syntax
+  không có thẻ <srcuser> để so giá trị, chỉ có <user> (nhận
+  type="pcre2"), và <field name="srcuser"> bị analysisd từ chối
+  "Field 'srcuser' is static" (redeploy 20/12/2026). Giá trị lưu ở
+  dstuser nên description trong rules dùng $(dstuser).
 -->
 <decoder name="vtc-envelope">
   <prematch type="pcre2">^VTC1 </prematch>
@@ -44,7 +50,7 @@
   <use_own_name>true</use_own_name>
   <prematch type="pcre2">devname=</prematch>
   <regex type="pcre2">logdesc="([^"]+)" action="([^"]+)" status="([^"]+)" user="([^"]+)" srcip=(\S+)</regex>
-  <order>fortigate.logdesc, fortigate.action, fortigate.status, srcuser, srcip</order>
+  <order>fortigate.logdesc, fortigate.action, fortigate.status, user, srcip</order>
 </decoder>
 
 <decoder name="vtc-openvpn">
@@ -52,7 +58,7 @@
   <use_own_name>true</use_own_name>
   <prematch type="pcre2">openvpn</prematch>
   <regex type="pcre2">openvpn\[\d+\]: (\S+):\d+ user '([^']+)' (\S+)</regex>
-  <order>srcip, srcuser, openvpn.result</order>
+  <order>srcip, user, openvpn.result</order>
 </decoder>
 
 <!--

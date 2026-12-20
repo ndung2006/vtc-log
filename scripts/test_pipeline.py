@@ -118,9 +118,60 @@ def main():
         check("decoder/rules: moi prematch/regex/field type=pcre2",
               len(expr_tags) == 6
               and all(el.get("type") == "pcre2" for el in expr_tags)
-              and len(field_tags) == 5
+              and len(field_tags) == 4
               and all(el.get("type") == "pcre2" for el in field_tags),
               f"{len(expr_tags)} the decoder, {len(field_tags)} the field")
+
+        # 2c. Rules hợp lệ theo cú pháp Wazuh 4.14: <field> chỉ cho
+        # trường động — trường tĩnh (srcuser/user/srcip/action/status/
+        # id/url/...) dùng thẻ riêng, analysisd chết "Field 'srcuser'
+        # is static" + CRITICAL (1220) nếu dùng <field name="srcuser">.
+        # Tài khoản đăng nhập bóc vào "user" (alias dstuser) ở decoder
+        # và luật 100005 so bằng <user type="pcre2">. Rà thêm: id duy
+        # nhất dải local 100000+, level 0-16, if_sid/if_matched_sid
+        # trỏ rule có thật, frequency đi cùng timeframe, decoded_as
+        # trỏ decoder có thật, <match> sregex không chứa .* literal.
+        static_fields = {"srcuser", "dstuser", "user", "srcip", "dstip",
+                         "srcport", "dstport", "id", "url", "action",
+                         "status", "system_name", "hostname",
+                         "program_name", "protocol", "data",
+                         "extra_data", "location"}
+        rule_els = list(rules_root.iter("rule"))
+        rule_ids = [int(r.get("id")) for r in rule_els]
+        refs_ok = True
+        for r in rule_els:
+            for tag in ("if_sid", "if_matched_sid"):
+                el = r.find(tag)
+                if el is not None and el.text:
+                    refs_ok = refs_ok and all(
+                        int(x) in rule_ids
+                        for x in el.text.replace(",", " ").split())
+            if r.get("frequency"):
+                refs_ok = refs_ok and bool(r.get("timeframe")) \
+                    and r.find("if_matched_sid") is not None
+        user_tags = list(rules_root.iter("user"))
+        decoder_orders = " ".join(
+            (d.findtext("order") or "") for d in decoders)
+        rules_ok = (
+            not any(el.get("name") in static_fields
+                    for el in field_tags)
+            and len(user_tags) == 1
+            and user_tags[0].get("type") == "pcre2"
+            and "user" in decoder_orders
+            and "srcuser" not in decoder_orders
+            and len(rule_ids) == len(set(rule_ids))
+            and all(i >= 100000 for i in rule_ids)
+            and all(0 <= int(r.get("level")) <= 16 for r in rule_els)
+            and refs_ok
+            and all((el.text or "").strip() in parents
+                    for el in rules_root.iter("decoded_as"))
+            and not any(".*" in (el.text or "")
+                        for el in rules_root.iter("match"))
+            and all(r.find("description") is not None
+                    and r.find("group") is not None for r in rule_els))
+        check("rules: khong field truong tinh, cau truc hop le Wazuh 4.14",
+              rules_ok,
+              f"{len(rule_ids)} rule id {min(rule_ids)}-{max(rule_ids)}")
 
         # 3. Regex decoder khớp mẫu FortiGate + OpenVPN. FortiGate một regex
         # duy nhất bóc đủ logdesc/action/status/user/srcip (không tách

@@ -129,6 +129,24 @@ Hai lỗi cùng đợt redeploy 20/12/2026 đã sửa trong repo:
   mẫu `^(admin|root|...)$` không hợp lệ OSRegex). Test offline có
   khẳng định mọi thẻ này đều `type="pcre2"`. Khi viết decoder mới:
   hoặc khai `type="pcre2"`, hoặc viết thuần OSRegex — đừng trộn.
+- **Manager chết ở analysisd vì `<field>` trên trường tĩnh**
+  (vòng 4): `Failure to read rule 100005. Field 'srcuser' is
+  static.` + `CRITICAL: (1220)` nạp `local_rules.xml`. Trường tĩnh
+  của Wazuh (srcuser/dstuser/user/srcip/dstip/srcport/dstport/id/
+  url/action/status/system_name/hostname/program_name/protocol/
+  data/extra_data/location) không so bằng `<field name=...>` được;
+  `<field>` chỉ cho trường động (`vtc.device_id`,
+  `win.system.eventID`). Rules syntax cũng không có thẻ
+  `<srcuser>` để so giá trị — chỉ có `<user>` (nhận
+  `type="pcre2"`). Đã sửa: decoder bóc tài khoản đăng nhập vào
+  `user` (alias dstuser, description dùng `$(dstuser)`), luật
+  100005 so bằng `<user type="pcre2">`. Rà kèm toàn bộ rules:
+  `match` là sregex (`.*` là literal) nên mẫu `blocked.*threat`
+  ở luật 100007 chuyển sang `<regex type="pcre2">`; các điểm còn
+  lại (id local 100000+, level, `if_sid`/`if_matched_sid` +
+  frequency/timeframe, `decoded_as`, group) hợp lệ. Test offline
+  khẳng định không còn `<field>` cho trường tĩnh và cấu trúc
+  rules hợp lệ.
 
 ## Điều kiện trước khi deploy
 
