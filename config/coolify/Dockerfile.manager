@@ -14,8 +14,9 @@ RUN chmod 755 /var/ossec/data_tmp/permanent/var/ossec/integrations/custom-telegr
 # vao volume /etc/filebeat khi dung sach; init-manager cung bat lai
 # tren ban da reset. Khong thay file ung vien nao thi bo qua, khong
 # lam fail build (duong dan permanent doi theo phien ban Wazuh).
-RUN for f in /var/ossec/data_tmp/permanent/etc/filebeat/filebeat.yml \
-             /var/ossec/data_tmp/permanent/filebeat/filebeat.yml \
+COPY config/wazuh/filebeat.yml /var/ossec/data_tmp/exclusion/etc/filebeat/filebeat.yml
+RUN for f in /var/ossec/data_tmp/exclusion/etc/filebeat/filebeat.yml \
+             /var/ossec/data_tmp/permanent/etc/filebeat/filebeat.yml \
              /etc/filebeat/filebeat.yml; do \
       if [ -f "$f" ]; then \
         awk '/^    archives:/ { x=1 } x && /enabled:/ { sub(/false/, "true"); x=0 } { print }' "$f" > "$f.tmp" && mv "$f.tmp" "$f" && echo "archives enabled: $f"; \

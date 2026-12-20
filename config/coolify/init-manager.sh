@@ -47,7 +47,7 @@ SRC_FB_ETC="${SRC_FILEBEAT_ETC_DIR:-}"
 # Ung vien chua ban goc filebeat.yml/wazuh-template.json trong
 # image, theo thu tu uu tien: cay permanent (noi 0-wazuh-init lay
 # ban goc chep vao volume) truoc, /etc/filebeat sau cung.
-FB_CANDIDATES="${SRC_FILEBEAT_CANDIDATES:-/var/ossec/data_tmp/permanent/etc/filebeat:/var/ossec/data_tmp/permanent/filebeat:/etc/filebeat}"
+FB_CANDIDATES="${SRC_FILEBEAT_CANDIDATES:-/var/ossec/data_tmp/exclusion/etc/filebeat:/var/ossec/data_tmp/permanent/etc/filebeat:/etc/filebeat}"
 if [ -n "$SRC_FB_ETC" ]; then
     FB_CANDIDATES="$SRC_FB_ETC:$FB_CANDIDATES"
 fi
