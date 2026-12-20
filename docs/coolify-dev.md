@@ -64,6 +64,31 @@ Hai lỗi cùng đợt redeploy 20/12/2026 đã sửa trong repo:
   mà không ghi đè file đã có, nên volume cũ đã có `ossec.conf`
   merge nhưng thiếu file mặc định sẽ tự lành khi redeploy, không
   cần xóa volume.
+- **Manager treo ở `1-config-filebeat` khi redeploy trên volume
+  cũ**: log dừng ở `Configuring SSL verification mode.` sau
+  `Customize Elasticsearch output IP` / `Configuring username.` /
+  `Configuring password.`, trong khi lần dựng sạch volume bước này
+  qua được. Đã kiểm chứng script gốc ở tag `v4.14.11`
+  ([1-config-filebeat](https://github.com/wazuh/wazuh-docker/blob/v4.14.11/build-docker-images/wazuh-manager/config/etc/cont-init.d/1-config-filebeat)):
+  sau dòng SSL, script chỉ `sed` tiếp
+  `ssl.certificate_authorities`, `ssl.certificate`, `ssl.key` vào
+  `/etc/filebeat/filebeat.yml` rồi `chmod`/`chown` — **không gọi
+  `filebeat keystore`**, thông tin đăng nhập indexer được `sed`
+  thẳng vào YAML. Giả thuyết keystore chờ xác nhận ghi đè vì vậy
+  không khớp script này (keystore của Filebeat nằm ở thư mục
+  `path.data`, mặc định `/var/lib/filebeat`, và lệnh `add` cần
+  `--force` mới ghi đè khóa cũ —
+  [tài liệu Beats](https://www.elastic.co/docs/reference/beats/filebeat/keystore)
+  — nhưng script không dùng tới). Cơ chế treo chính xác chưa kiểm
+  chứng được từ log hiện có. Cách sửa an toàn đã áp: 
+  `init-manager-config` gắn thêm volume `filebeat-etc` và
+  `wazuh-filebeat`, mỗi lần chạy reset đúng `filebeat.yml` +
+  `wazuh-template.json` về bản gốc trong image và xóa
+  `filebeat.keystore` cũ nếu có, giữ nguyên mọi file khác
+  (registry/dữ liệu Filebeat, log, chỉ mục không đụng tới), để
+  `1-config-filebeat` luôn chạy trên trạng thái như lần đầu.
+  Test offline chạy `init-manager.sh` trên thư mục tạm khẳng định
+  chỉ các file đó bị reset/xóa, file sentinel còn nguyên.
 - **Manager chết ở analysisd vì decoder lồng hai cấp**:
   `ERROR: (2101): Parent decoder name invalid: 'vtc-fortigate'` —
   Wazuh chỉ cho một cấp decoder con, decoder con không làm cha được.

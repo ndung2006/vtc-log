@@ -572,9 +572,16 @@ def main():
                 "config/coolify/Dockerfile.integrity":
                     "COPY scripts/ /opt/vtc-log/scripts/",
             }
+            init_volumes = [str(v) for v in
+                            csvcs["init-manager-config"].get(
+                                "volumes", [])]
             bake_ok = (not file_mounts
                        and "filebeat-etc:/etc/filebeat" in all_volumes
-                       and "filebeat-etc" in coolify["volumes"])
+                       and "filebeat-etc" in coolify["volumes"]
+                       and "filebeat-etc:/mnt/filebeat-etc"
+                           in init_volumes
+                       and "wazuh-filebeat:/mnt/filebeat-data"
+                           in init_volumes)
             for df, needle in bake_expect.items():
                 with open(os.path.join(REPO, df), encoding="utf-8") as fh:
                     bake_ok = bake_ok and needle in fh.read()
@@ -681,8 +688,30 @@ def main():
             dst = os.path.join(tmp, "volume-etc")
             dec = os.path.join(tmp, "decoders")
             rul = os.path.join(tmp, "rules")
-            for d in (src, dst, dec, rul):
+            fb_src = os.path.join(tmp, "image-filebeat-etc")
+            fb_dst = os.path.join(tmp, "volume-filebeat-etc")
+            fb_data = os.path.join(tmp, "volume-filebeat-data")
+            for d in (src, dst, dec, rul, fb_src, fb_dst, fb_data):
                 os.makedirs(d)
+            with open(os.path.join(fb_src, "filebeat.yml"), "w") as fh:
+                fh.write("#username:\n#password:\n")
+            with open(os.path.join(fb_src, "wazuh-template.json"),
+                      "w") as fh:
+                fh.write('{"template": "goc"}\n')
+            # Trang thai volume cu: filebeat.yml da bi sed, keystore
+            # cu o ca hai noi, kem file khac phai duoc giu nguyen.
+            with open(os.path.join(fb_dst, "filebeat.yml"), "w") as fh:
+                fh.write("username: 'admin'\npassword: 'cu'\n")
+            with open(os.path.join(fb_dst, "filebeat.keystore"),
+                      "w") as fh:
+                fh.write("keystore-cu")
+            with open(os.path.join(fb_data, "filebeat.keystore"),
+                      "w") as fh:
+                fh.write("keystore-cu")
+            with open(os.path.join(fb_dst, "giu-nguyen.txt"), "w") as fh:
+                fh.write("etc-sentinel")
+            with open(os.path.join(fb_data, "registry.json"), "w") as fh:
+                fh.write("data-sentinel")
             with open(os.path.join(src, "ossec.conf"), "w") as fh:
                 fh.write(sample_conf)
             with open(os.path.join(src, "internal_options.conf"),
@@ -696,6 +725,9 @@ def main():
                 fh.write("<group/>\n")
             env = dict(os.environ, ETC_DIR=dst, SRC_ETC_DIR=src,
                        DECODERS_DIR=dec, RULES_DIR=rul,
+                       FILEBEAT_ETC_DIR=fb_dst,
+                       SRC_FILEBEAT_ETC_DIR=fb_src,
+                       FILEBEAT_DATA_DIR=fb_data,
                        MERGE_SCRIPT=os.path.join(
                            REPO, "config/coolify/merge-ossec.py"))
             script = os.path.join(REPO, "config/coolify/init-manager.sh")
@@ -713,7 +745,7 @@ def main():
             run2 = subprocess.run(["sh", script], env=env,
                                   capture_output=True, text=True)
             final_conf = open(os.path.join(dst, "ossec.conf")).read()
-            check("init-manager tu lanh etc thieu, khong ghi de, idempotent",
+            check("init-manager tu lanh etc, reset Filebeat, idempotent",
                   run1.returncode == 0 and run2.returncode == 0
                   and healed == "integratord.level=1\n"
                   and open(os.path.join(
@@ -725,7 +757,23 @@ def main():
                   and os.path.isfile(os.path.join(
                       dst, "rules/local_rules.xml"))
                   and final_conf.count("<port>15140</port>") == 1
-                  and final_conf.count("custom-telegram") == 1,
+                  and final_conf.count("custom-telegram") == 1
+                  and open(os.path.join(
+                      fb_dst, "filebeat.yml")).read()
+                      == "#username:\n#password:\n"
+                  and open(os.path.join(
+                      fb_dst, "wazuh-template.json")).read()
+                      == '{"template": "goc"}\n'
+                  and not os.path.exists(os.path.join(
+                      fb_dst, "filebeat.keystore"))
+                  and not os.path.exists(os.path.join(
+                      fb_data, "filebeat.keystore"))
+                  and open(os.path.join(
+                      fb_dst, "giu-nguyen.txt")).read()
+                      == "etc-sentinel"
+                  and open(os.path.join(
+                      fb_data, "registry.json")).read()
+                      == "data-sentinel",
                   f"rc={run1.returncode}/{run2.returncode}")
 
 

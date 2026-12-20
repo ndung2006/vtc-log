@@ -100,7 +100,10 @@ services:
       - indexer-security:/mnt/security
     networks: [core]
 
-  # --- Init 4: merge cấu hình VTC-LOG vào ossec.conf của manager ---
+  # --- Init 4: merge cấu hình VTC-LOG vào ossec.conf của manager,
+  # đồng thời reset cấu hình Filebeat đã sinh trong volume cũ về bản
+  # gốc của image để 1-config-filebeat chạy như lần đầu mỗi redeploy
+  # (manager từng treo ở bước này khi redeploy trên volume cũ). ---
   init-manager-config:
     build:
       context: .
@@ -112,6 +115,8 @@ services:
     entrypoint: ["sh", "/opt/vtc-log/init-manager.sh"]
     volumes:
       - wazuh-etc:/mnt/etc
+      - filebeat-etc:/mnt/filebeat-etc
+      - wazuh-filebeat:/mnt/filebeat-data
     networks: [core]
 
   syslog-ng:
