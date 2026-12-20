@@ -650,6 +650,15 @@ def main():
               "da co, giu nguyen" not in init_users
               and "cp -an" in init_users)
 
+        # 20c. ${RAWMSG} chi co noi dung khi source khai
+        # store-raw-message; thieu la raw rong (vấp 20/12/2026).
+        for conf in ("config/syslog-ng/syslog-ng.conf",
+                     "collector-kh/syslog-ng.conf"):
+            text = open(os.path.join(REPO, conf), encoding="utf-8").read()
+            check("syslog-ng store-raw-message: " + conf,
+                  text.count("flags(no-parse")
+                  == text.count("flags(no-parse store-raw-message)"))
+
         # 21. merge-ossec.py: idempotent tren ossec.conf mau, giu remote
         # secure mac dinh, khong nhan doi global/remote/integration.
         merge_mod = load_module("merge_ossec", "config/coolify/merge-ossec.py")

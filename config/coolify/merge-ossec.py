@@ -27,6 +27,7 @@ SYSLOG_REMOTE = """  <remote>
     <port>15140</port>
     <protocol>tcp</protocol>
     <allowed-ips>172.16.0.0/12</allowed-ips>
+    <allowed-ips>10.0.0.0/8</allowed-ips>
   </remote>
 """
 
@@ -82,7 +83,17 @@ def merge(text):
         raise ValueError("khong tim thay </ossec_config> trong ossec.conf")
     text = merge_section(text, "global", GLOBAL_SETTINGS)
     text = merge_section(text, "alerts", {"log_alert_level": "3"})
-    if "<port>15140</port>" not in text:
+    # Khoi remote syslog 15140: them moi neu chua co, thay nguyen khoi
+    # neu da co de allowed-ips luon khop ban hien tai (mang Docker
+    # Coolify la 10.0.6.0/24, chi 172.16.0.0/12 thi manager dong ket
+    # noi syslog-ng, vấp 20/12/2026). Cong 15140 khong publish ra host,
+    # chi mang noi bo compose nen allowed-ips dai private la du.
+    remote_pattern = re.compile(
+        r"  <remote>\n    <connection>syslog</connection>.*?</remote>\n",
+        re.DOTALL)
+    if remote_pattern.search(text):
+        text = remote_pattern.sub(SYSLOG_REMOTE, text, count=1)
+    elif "<port>15140</port>" not in text:
         text = insert_before_close(text, SYSLOG_REMOTE)
     if "<name>custom-telegram</name>" not in text:
         text = insert_before_close(text, INTEGRATION)

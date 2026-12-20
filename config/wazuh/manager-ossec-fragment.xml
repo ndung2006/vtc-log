@@ -33,6 +33,7 @@
     <port>15140</port>
     <protocol>tcp</protocol>
     <allowed-ips>172.16.0.0/12</allowed-ips>
+    <allowed-ips>10.0.0.0/8</allowed-ips>
   </remote>
 
   <!-- Agent Windows/Linux/NMX: cổng 1514 (dữ liệu) + 1515 (enrollment).
