@@ -4,20 +4,18 @@
 # (plugins/opensearch-security/tools/hash.sh, đọc mật khẩu từ biến
 # môi trường qua cờ -env). Không hash nào được commit vào repo.
 #
-# Chỉ ghi khi file chưa tồn tại: indexer chỉ nạp internal_users.yml
-# vào chỉ mục bảo mật ở lần khởi động đầu
-# (plugins.security.allow_default_init_securityindex), sửa file sau đó
-# không đổi được mật khẩu. Muốn đổi mật khẩu bản thử: xóa volume
-# indexer-data + indexer-security rồi deploy lại (mất dữ liệu thử).
+# LUÔN sinh lại internal_users.yml từ biến môi trường: named volume
+# indexer-security được Docker chép sẵn file mặc định của image khi
+# container indexer được tạo, nên kiểm tra "file đã có thì giữ" sẽ
+# giữ luôn mật khẩu mặc định của Wazuh (vấp thật 20/12/2026: file
+# trong volume mang ngày của image, admin 401 với mật khẩu env).
+# Indexer chỉ nạp file vào chỉ mục bảo mật ở lần khởi động đầu;
+# đổi mật khẩu sau đó phải nạp lại bằng securityadmin.sh (xem
+# docs/coolify-dev.md) hoặc xóa volume indexer-data + indexer-security.
 set -eu
 
 OUT=/mnt/security/internal_users.yml
 TMPL=/tmpl/internal_users.yml.tmpl
-
-if [ -f "$OUT" ]; then
-    echo "[init-indexer-users] internal_users.yml da co, giu nguyen"
-    exit 0
-fi
 
 # Mật khẩu admin và kibanaserver: bản thử dùng chung
 # WAZUH_INDEXER_PASSWORD nếu không đặt riêng WAZUH_DASHBOARD_PASSWORD.
@@ -58,7 +56,7 @@ mkdir -p /mnt/security
 for src in /usr/share/wazuh-indexer/config/opensearch-security \
            /usr/share/wazuh-indexer/opensearch-security; do
     if [ -d "$src" ]; then
-        cp -a "$src/." /mnt/security/ 2>/dev/null || true
+        cp -an "$src/." /mnt/security/ 2>/dev/null || true
         echo "[init-indexer-users] da chep file security mac dinh tu $src"
         break
     fi

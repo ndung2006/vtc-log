@@ -642,6 +642,14 @@ def main():
         check("coolify: khong bind-mount ./, cau hinh bake vao image",
               bake_ok, bake_detail)
 
+        # 20b. init-indexer-users luon sinh lai internal_users.yml tu
+        # env: named volume duoc Docker chep san file mac dinh cua
+        # image, giu file cu la giu mat khau mac dinh Wazuh (401).
+        init_users = open(os.path.join(REPO, "config/coolify/init-indexer-users.sh"), encoding="utf-8").read()
+        check("coolify: init-indexer-users luon sinh lai internal_users",
+              "da co, giu nguyen" not in init_users
+              and "cp -an" in init_users)
+
         # 21. merge-ossec.py: idempotent tren ossec.conf mau, giu remote
         # secure mac dinh, khong nhan doi global/remote/integration.
         merge_mod = load_module("merge_ossec", "config/coolify/merge-ossec.py")

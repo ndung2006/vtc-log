@@ -332,6 +332,31 @@ Chưa đạt các mục trên thì chưa trỏ nguồn log thật vào đo GĐ0 
 này; và dù đạt, máy dev vẫn chỉ là nơi đo/thử, hệ chính thức dựng
 trên máy riêng.
 
+## Đổi mật khẩu indexer trên volume đã có dữ liệu
+
+`init-indexer-users` sinh lại `internal_users.yml` từ biến môi trường
+mỗi lần deploy, nhưng indexer chỉ nạp file vào chỉ mục bảo mật ở lần
+khởi động đầu. Volume đã chạy rồi thì sau khi redeploy phải nạp lại
+bằng chứng chỉ admin, nếu không filebeat/dashboard vẫn 401:
+
+```bash
+sudo docker exec $(sudo docker ps -qf name=wazuh.indexer) bash -c \
+ 'export JAVA_HOME=/usr/share/wazuh-indexer/jdk; \
+  /usr/share/wazuh-indexer/plugins/opensearch-security/tools/securityadmin.sh \
+  -cd /usr/share/wazuh-indexer/config/opensearch-security -icl -nhnv \
+  -cacert /usr/share/wazuh-indexer/config/certs/root-ca.pem \
+  -cert /usr/share/wazuh-indexer/config/certs/admin.pem \
+  -key /usr/share/wazuh-indexer/config/certs/admin-key.pem -h localhost'
+```
+
+Kiểm chứng không lộ mật khẩu (kỳ vọng 200):
+
+```bash
+sudo docker exec $(sudo docker ps -qf name=wazuh.manager) sh -c \
+ 'curl -sk -o /dev/null -w "%{http_code}\n" \
+  -u admin:$INDEXER_PASSWORD https://wazuh.indexer:9200'
+```
+
 ## Gỡ sạch dữ liệu thử
 
 1. Trong Coolify: resource VTCLOG → Stop, rồi Delete resource (chọn
