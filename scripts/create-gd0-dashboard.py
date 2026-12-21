@@ -96,8 +96,76 @@ def main():
                 "query": {"language": "kuery", "query": ""},
                 "filter": []})}}
     print("dashboard", put("dashboard", "gd0-do-log-vtc", dash))
+    create_subsystems()
     return 0
 
 
 if __name__ == "__main__":
     sys.exit(main())
+
+# --- Phan he SIEM: dashboard rieng tung phan he ---
+def terms_vis(title, field, query=""):
+    return vis(title, "pie", [COUNT,
+        {"id": "2", "enabled": True, "type": "terms", "schema": "segment",
+         "params": {"field": field, "size": 10, "order": "desc",
+                    "orderBy": "1"}}], query=query)
+
+def metric_vis(title, query=""):
+    return vis(title, "metric", [COUNT], query=query)
+
+SUBSYSTEMS = [
+    ("vtc-an-ninh-mang", "VTC An ninh mang (FortiGate)", [
+        ("net-action", terms_vis("Hanh dong FortiGate", "data.action",
+         "data.vtc.device_id: fortigate-100d")),
+        ("net-srcip", terms_vis("IP nguon nhieu nhat", "data.srcip",
+         "data.vtc.device_id: fortigate-100d")),
+        ("net-dstport", terms_vis("Cong dich nhieu nhat", "data.dstport",
+         "data.vtc.device_id: fortigate-100d")),
+        ("net-login-fail", metric_vis("Dang nhap that bai",
+         'rule.description: "failed login" or rule.description: "Login failed"')),
+    ]),
+    ("vtc-xac-thuc", "VTC Xac thuc va tai khoan", [
+        ("auth-user", terms_vis("Tai khoan bi thu nhieu nhat", "data.dstuser")),
+        ("auth-rule", terms_vis("Su kien xac thuc", "rule.description",
+         'rule.groups: authentication_failed or rule.groups: authentication_success')),
+    ]),
+    ("vtc-endpoint", "VTC Endpoint (agent may chu)", [
+        ("ep-agent", terms_vis("Su kien theo agent", "agent.name",
+         "not agent.name: wazuh.manager")),
+        ("ep-rule", terms_vis("Canh bao endpoint nhieu nhat",
+         "rule.description", "not agent.name: wazuh.manager")),
+        ("ep-level", terms_vis("Muc canh bao", "rule.level",
+         "not agent.name: wazuh.manager")),
+    ]),
+    ("vtc-phat-song", "VTC Phat song (headend)", [
+        ("bc-host", terms_vis("Trap theo may ProView", "data.headend.host",
+         "data.vtc.device_id: headend")),
+        ("bc-count", metric_vis("Tong trap headend",
+         "data.vtc.device_id: headend")),
+    ]),
+    ("vtc-he-thong", "VTC Suc khoe he thong log", [
+        ("sys-decoder", terms_vis("Su kien theo decoder", "decoder.name")),
+        ("sys-nodevice", metric_vis("Syslog khong tach duoc device_id",
+         "agent.name: wazuh.manager and not data.vtc.device_id: *")),
+        ("sys-device", terms_vis("Su kien theo device",
+         "data.vtc.device_id", "data.vtc.device_id: *")),
+    ]),
+]
+
+def create_subsystems():
+    for dash_id, title, viz_list in SUBSYSTEMS:
+        panels = []
+        for i, (oid, attrs) in enumerate(viz_list):
+            print(oid, put("visualization", oid, attrs))
+            panels.append({"version": "2.19.0", "type": "visualization",
+                           "id": oid, "gridData": {"x": (i % 2) * 24,
+                           "y": (i // 2) * 15, "w": 24, "h": 15,
+                           "i": str(i + 1)}})
+        dash = {"title": title, "description": title,
+                "panelsJSON": json.dumps(panels),
+                "optionsJSON": json.dumps({"useMargins": True,
+                                           "hidePanelTitles": False}),
+                "kibanaSavedObjectMeta": {"searchSourceJSON": json.dumps({
+                    "query": {"language": "kuery", "query": ""},
+                    "filter": []})}}
+        print(dash_id, put("dashboard", dash_id, dash))
