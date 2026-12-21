@@ -28,6 +28,7 @@
   không tách trường ra nhiều decoder con. Đánh đổi: regex đòi đủ trường
   theo đúng thứ tự mẫu giả lập; log FortiGate thật khác thứ tự/thiếu
   trường sẽ không khớp — viết lại theo mẫu thật ở GĐ0.
+  Envelope tới manager kèm tiêu đề syslog RFC5424 ở đầu full_log (kiểm chứng 21/12/2026) nên prematch/regex KHÔNG neo ^VTC1.
   Decoder con phải có use_own_name=true, nếu không sự kiện mang tên cha
   (vtc-envelope) và rules decoded_as vtc-fortigate/vtc-openvpn không khớp.
   Thứ tự xét decoder con theo thứ tự khai báo: FortiGate (prematch
@@ -40,8 +41,8 @@
   dstuser nên description trong rules dùng $(dstuser).
 -->
 <decoder name="vtc-envelope">
-  <prematch type="pcre2">^VTC1 </prematch>
-  <regex type="pcre2">^VTC1 device_id=(\S+) source_ip=(\S+) received_at=(\S+) \| </regex>
+  <prematch type="pcre2">VTC1 device_id=</prematch>
+  <regex type="pcre2">VTC1 device_id=(\S+) source_ip=(\S+) received_at=(\S+) \| </regex>
   <order>vtc.device_id, vtc.source_ip, vtc.received_at</order>
 </decoder>
 
