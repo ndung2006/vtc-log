@@ -192,3 +192,12 @@ Lịch co giãn theo lịch hãng và cửa sổ vận hành; nguyên tắc khô
 | Nguồn UDP mất gói làm eps thấp giả | Đối chiếu đếm hai đầu/stats syslog-ng; ghi rõ nguồn chưa đo được mất gói |
 | Mẫu log chứa IP/tài khoản thật lọt vào repo | Làm sạch theo checklist trước khi commit; raw đợt đo không vào git |
 | Máy tạm bị quên sau đợt đo thành điểm mù | Biên bản thu hồi là đầu ra bắt buộc; tắt cổng tường lửa đã mở |
+
+## Dashboard GĐ0 (chốt 21/12/2026)
+ISM giai đoạn phát triển đặt 7 ngày cho cả alerts/archives (tham số
+RETENTION_ALERTS_DAYS/RETENTION_ARCHIVES_DAYS, đổi 90/30 sau khi pháp
+chế xác nhận chỉ sửa một con số). Telegram để sau GĐ0; lúc nối chỉ bật
+trước luật 9 (xóa log máy nguồn) và luật 6 (F-DDH chặn kết nối độc hại).
+Báo cáo số liệu cuối đợt: scripts/gd0-report.py trả lời eps theo
+nguồn/giờ + giờ cao điểm, sự kiện/ngày theo nguồn, khoảng im lặng dài
+nhất, tỷ lệ không tách được trường, độ lệch giờ thiết bị.
