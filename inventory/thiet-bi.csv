@@ -27,3 +27,4 @@ acu-anten,ACU anten,10.0.7.14,uplink,snmp-trap,3,60,chua-thu
 dataminer,Dataminer (chuyen tiep canh bao),10.0.5.50,headend,syslog-tcp,3,30,chua-thu
 nas-samba,NAS/Samba audit log,10.0.8.10,luu-tru,syslog-tcp,3,120,chua-thu
 khanh-hoa,Tram Khanh Hoa (collector log-kh-01),10.0.20.1,khanh-hoa,syslog-tls,2,15,chua-thu
+epg-ubuntu,May EPG psi (Ubuntu 24.04 - agent 4.14.11),192.168.90.12,it,agent,1,15,dang-thu-gd0
