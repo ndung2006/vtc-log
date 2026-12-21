@@ -21,7 +21,8 @@ def put(kind, oid, attrs):
         f"{BASE}/api/saved_objects/{kind}/{oid}?overwrite=true",
         data=json.dumps({"attributes": attrs,
             "references": ([{"id": "wazuh-archives", "name": "kibanaSavedObjectMeta.searchSourceJSON.index",
-                             "type": "index-pattern"}] if kind == "visualization" else [])}).encode(),
+                             "type": "index-pattern"}] if kind == "visualization"
+                           else attrs.pop("_refs", []))}).encode(),
         headers={"Content-Type": "application/json", "osd-xsrf": "true",
                  "Authorization": "Basic " + base64.b64encode(
                      f"{USER}:{PASS}".encode()).decode()},
@@ -87,7 +88,7 @@ def main():
         panels.append({"version": "2.19.0", "type": "visualization",
                        "id": oid, "gridData": {"x": (i % 2) * 24,
                        "y": (i // 2) * 15, "w": 24, "h": 15,
-                       "i": str(i + 1)}})
+                       "i": str(i + 1)}, "panelRefName": f"panel_{i}"})
     dash = {"title": "GD0 do log VTC",
             "description": "EPS/gio theo device, su kien theo device/agent, "
                            "moi ngay theo device, syslog thieu device_id",
@@ -97,6 +98,7 @@ def main():
             "kibanaSavedObjectMeta": {"searchSourceJSON": json.dumps({
                 "query": {"language": "kuery", "query": ""},
                 "filter": []})}}
+    dash["_refs"] = [{"id": oid, "name": f"panel_{i}", "type": "visualization"} for i, (oid, _) in enumerate(VIZ)]
     print("dashboard", put("dashboard", "gd0-do-log-vtc", dash))
     create_subsystems()
     return 0
@@ -160,7 +162,7 @@ def create_subsystems():
             panels.append({"version": "2.19.0", "type": "visualization",
                            "id": oid, "gridData": {"x": (i % 2) * 24,
                            "y": (i // 2) * 15, "w": 24, "h": 15,
-                           "i": str(i + 1)}})
+                           "i": str(i + 1)}, "panelRefName": f"panel_{i}"})
         dash = {"title": title, "description": title,
                 "panelsJSON": json.dumps(panels),
                 "optionsJSON": json.dumps({"useMargins": True,
@@ -168,6 +170,7 @@ def create_subsystems():
                 "kibanaSavedObjectMeta": {"searchSourceJSON": json.dumps({
                     "query": {"language": "kuery", "query": ""},
                     "filter": []})}}
+        dash["_refs"] = [{"id": oid, "name": f"panel_{i}", "type": "visualization"} for i, (oid, _) in enumerate(viz_list)]
         print(dash_id, put("dashboard", dash_id, dash))
 
 if __name__ == "__main__":
