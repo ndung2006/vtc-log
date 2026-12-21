@@ -136,7 +136,8 @@ def main():
               f"{longest_silence_minutes(buckets)} phut "
               f"(bucket 5 phut, tinh ca hai dau cua so)")
     sample = search({"size": 200, "query": {"bool": {"must": [rng,
-        {"exists": {"field": "data.vtc.received_at"}}]}},
+        {"exists": {"field": "data.vtc.received_at"}},
+        {"term": {"data.vtc.device_id": "fortigate-100d"}}]}},
         "_source": ["@timestamp", "data.vtc.received_at",
                     "data.vtc.device_id", "data.date", "data.time"]})
     delays, skews = [], []
