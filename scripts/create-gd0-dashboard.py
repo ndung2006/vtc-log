@@ -19,7 +19,9 @@ PASS = os.environ.get("INDEXER_PASSWORD", "")
 def put(kind, oid, attrs):
     req = urllib.request.Request(
         f"{BASE}/api/saved_objects/{kind}/{oid}?overwrite=true",
-        data=json.dumps({"attributes": attrs}).encode(),
+        data=json.dumps({"attributes": attrs,
+            "references": ([{"id": "wazuh-archives", "name": "kibanaSavedObjectMeta.searchSourceJSON.index",
+                             "type": "index-pattern"}] if kind == "visualization" else [])}).encode(),
         headers={"Content-Type": "application/json", "osd-xsrf": "true",
                  "Authorization": "Basic " + base64.b64encode(
                      f"{USER}:{PASS}".encode()).decode()},
