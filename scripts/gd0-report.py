@@ -132,6 +132,8 @@ def main():
                 "fixed_interval": "5m", "min_doc_count": 0,
                 "extended_bounds": bounds}}}})
         buckets = hist["aggregations"]["h"]["buckets"]
+        while buckets and buckets[0]["doc_count"] == 0:
+            buckets = buckets[1:]
         print(f"-- Im lang dai nhat {name}: "
               f"{longest_silence_minutes(buckets)} phut "
               f"(bucket 5 phut, tinh ca hai dau cua so)")
@@ -139,7 +141,7 @@ def main():
         {"exists": {"field": "data.vtc.received_at"}},
         {"term": {"data.vtc.device_id": "fortigate-100d"}}]}},
         "_source": ["@timestamp", "data.vtc.received_at",
-                    "data.vtc.device_id", "data.date", "data.time"]})
+                    "data.vtc.device_id", "data.date", "data.time", "full_log"]})
     delays, skews = [], []
     ict = timezone(timedelta(hours=7))
     for h in sample["hits"]["hits"]:
@@ -150,6 +152,12 @@ def main():
                 s["data"]["vtc"]["received_at"].replace("Z", "+00:00"))
             delays.append(abs((t_idx - t_recv).total_seconds()))
             d = s.get("data", {})
+            if not (d.get("date") and d.get("time")):
+                import re
+                m = re.search(r"date=(\d{4}-\d{2}-\d{2}) time=(\d{2}:\d{2}:\d{2})",
+                              s.get("full_log", ""))
+                if m:
+                    d = {"date": m.group(1), "time": m.group(2)}
             if d.get("date") and d.get("time"):
                 t_dev = datetime.fromisoformat(
                     f"{d['date']}T{d['time']}").replace(tzinfo=ict)
