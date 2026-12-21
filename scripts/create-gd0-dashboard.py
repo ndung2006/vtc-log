@@ -100,8 +100,6 @@ def main():
     return 0
 
 
-if __name__ == "__main__":
-    sys.exit(main())
 
 # --- Phan he SIEM: dashboard rieng tung phan he ---
 def terms_vis(title, field, query=""):
@@ -169,3 +167,6 @@ def create_subsystems():
                     "query": {"language": "kuery", "query": ""},
                     "filter": []})}}
         print(dash_id, put("dashboard", dash_id, dash))
+
+if __name__ == "__main__":
+    sys.exit(main())
