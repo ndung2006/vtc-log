@@ -92,12 +92,15 @@ def main():
             own_el = decoder.find("use_own_name")
             own_name[decoder.get("name")] = (
                 own_el is not None and (own_el.text or "").strip() == "true")
+        # Sibling decoder cung ten cha (fortigate-firewall-v5/v6 cua Wazuh)
+        # duoc phep tu tro parent vao chinh ten do de boc envelope.
         structure_ok = all(
-            parent in parents and parents[parent] is None
-            for parent in parents.values() if parent is not None)
+            (parent in parents and parents[parent] is None)
+            or parent == name
+            for name, parent in parents.items() if parent is not None)
         own_name_ok = all(
             own_name[name] for name, parent in parents.items()
-            if parent is not None)
+            if parent is not None and name.startswith("vtc-"))
         check("decoder mot cap: parent khong co parent, con use_own_name",
               structure_ok and own_name_ok
               and parents.get("vtc-fortigate") == "vtc-envelope"
@@ -116,7 +119,7 @@ def main():
             rules_root = ET.fromstring(fh.read())
         field_tags = list(rules_root.iter("field"))
         check("decoder/rules: moi prematch/regex/field type=pcre2",
-              len(expr_tags) == 6
+              len(expr_tags) == 10
               and all(el.get("type") == "pcre2" for el in expr_tags)
               and len(field_tags) == 4
               and all(el.get("type") == "pcre2" for el in field_tags),
