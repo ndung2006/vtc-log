@@ -16,7 +16,23 @@ USER = os.environ.get("INDEXER_USERNAME", "admin")
 PASS = os.environ.get("INDEXER_PASSWORD", "")
 
 
+def delete(kind, oid):
+    req = urllib.request.Request(
+        f"{BASE}/api/saved_objects/{kind}/{oid}",
+        headers={"osd-xsrf": "true",
+                 "Authorization": "Basic " + base64.b64encode(
+                     f"{USER}:{PASS}".encode()).decode()},
+        method="DELETE")
+    try:
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.status
+    except Exception as e:
+        return getattr(e, "code", str(e))
+
+
 def put(kind, oid, attrs):
+    if kind == "dashboard":
+        print("delete", oid, delete(kind, oid))
     req = urllib.request.Request(
         f"{BASE}/api/saved_objects/{kind}/{oid}?overwrite=true",
         data=json.dumps({"attributes": attrs,
