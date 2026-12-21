@@ -3,7 +3,7 @@ ARG WAZUH_VERSION=4.14.11
 FROM wazuh/wazuh-dashboard:${WAZUH_VERSION}
 COPY config/wazuh/dashboard/opensearch_dashboards.yml /usr/share/wazuh-dashboard/config/opensearch_dashboards.yml
 COPY config/wazuh/dashboard/vtc-digital-logo.png.b64 /tmp/vtc-digital-logo.png.b64
-RUN mkdir -p /usr/share/wazuh-dashboard/src/ui/public && base64 -d /tmp/vtc-digital-logo.png.b64 > /usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom/vtc-digital-logo.png
+RUN mkdir -p /usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom && base64 -d /tmp/vtc-digital-logo.png.b64 > /usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom/vtc-digital-logo.png
 COPY config/wazuh/dashboard/vtc-digital-logo.svg /usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom/vtc-digital-logo.svg
 COPY config/wazuh/dashboard/favicon.svg /usr/share/wazuh-dashboard/plugins/wazuh/public/assets/custom/favicon.svg
 COPY --chmod=755 config/coolify/dashboard-entrypoint.sh /opt/vtc-log/dashboard-entrypoint.sh
