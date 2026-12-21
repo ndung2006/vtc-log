@@ -3,9 +3,9 @@
 
 Khớp ma trận docs/phan-quyen-dang-nhap.md (GĐ1 tài khoản nội bộ, không
 AD/LDAP):
-  nguoi-xem     chỉ đọc wazuh-alerts-*
-  dieu-tra      đọc thêm wazuh-archives-*
-  quan-tri-log  như dieu-tra + ghi đối tượng dashboard (tenant) và quyền
+  viewer        chỉ đọc wazuh-alerts-*
+  mod           đọc thêm wazuh-archives-*
+  admin         như mod + ghi đối tượng dashboard (tenant) và quyền
                 cluster mức vận hành; sửa luật/decoder vẫn qua git,
                 không qua dashboard. Không vai nào ghi/xóa được index,
                 không vai nào xóa được log gốc /raw (nằm ngoài indexer).
@@ -37,7 +37,7 @@ import sys
 import urllib.request
 
 ROLES = {
-    "nguoi-xem": {
+    "viewer": {
         "cluster_permissions": ["cluster_composite_ops_ro"],
         "index_permissions": [{
             "index_patterns": ["wazuh-alerts-*"],
@@ -48,7 +48,7 @@ ROLES = {
             "allowed_actions": ["kibana_all_read"],
         }],
     },
-    "dieu-tra": {
+    "mod": {
         "cluster_permissions": ["cluster_composite_ops_ro"],
         "index_permissions": [{
             "index_patterns": ["wazuh-alerts-*", "wazuh-archives-*"],
@@ -59,7 +59,7 @@ ROLES = {
             "allowed_actions": ["kibana_all_read"],
         }],
     },
-    "quan-tri-log": {
+    "admin": {
         "cluster_permissions": ["cluster_composite_ops_ro", "cluster_monitor"],
         "index_permissions": [{
             "index_patterns": ["wazuh-alerts-*", "wazuh-archives-*"],

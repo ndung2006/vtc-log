@@ -412,16 +412,16 @@ def main():
               and payloads["vtc-alerts-retention"]["policy"]["ism_template"][0]
                   ["index_patterns"] == ["wazuh-alerts-*"])
 
-        # 15. Provision roles dry-run: nguoi-xem khong co archives.
+        # 15. Provision roles dry-run: viewer khong co archives.
         provision = load_module("provision_roles", "scripts/provision-roles.py")
-        users = [{"username": "xem01", "role": "nguoi-xem"},
-                 {"username": "dt01", "role": "dieu-tra"}]
+        users = [{"username": "xem01", "role": "viewer"},
+                 {"username": "dt01", "role": "mod"}]
         plan = {(m, p): payload for m, p, payload in provision.build_plan(users)}
-        xem_patterns = plan[("PUT", "/_plugins/_security/api/roles/nguoi-xem")][
+        xem_patterns = plan[("PUT", "/_plugins/_security/api/roles/viewer")][
             "index_permissions"][0]["index_patterns"]
-        dt_patterns = plan[("PUT", "/_plugins/_security/api/roles/dieu-tra")][
+        dt_patterns = plan[("PUT", "/_plugins/_security/api/roles/mod")][
             "index_permissions"][0]["index_patterns"]
-        check("provision-roles: nguoi-xem chi alerts, dieu-tra them archives",
+        check("provision-roles: viewer chi alerts, mod them archives",
               xem_patterns == ["wazuh-alerts-*"]
               and "wazuh-archives-*" in dt_patterns
               and ("PUT", "/_plugins/_security/api/internalusers/xem01") in plan)
