@@ -19,22 +19,22 @@ opensearch_security.readonly_mode.roles: ["kibana_read_only"]
 opensearch_security.cookie.secure: false
 uiSettings.overrides.defaultRoute: /app/wz-home
 # Nhan dien VTC Digital (logo user cap 21/12/2026, bake vao image tai
-# src/ui/public, phuc vu tai /ui/vtc-digital-logo.png).
+# src/ui/public, phuc vu tai /ui/vtc-digital-logo.svg).
 opensearchDashboards.branding:
   applicationTitle: "VTC Digital - He thong log tap trung"
   logo:
-    defaultUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.png"
-    darkModeUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.png"
+    defaultUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
+    darkModeUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
   loadingLogo:
-    defaultUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.png"
-    darkModeUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.png"
+    defaultUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
+    darkModeUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
   mark:
-    defaultUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.png"
-    darkModeUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.png"
-  faviconUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.png"
+    defaultUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
+    darkModeUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
+  faviconUrl: "https://log.vtctech.xyz/ui/favicon.svg"
 opensearch_security.ui.basicauth:
   login:
     title: "VTC Digital"
     subtitle: "He thong log tap trung"
     showbrandimage: true
-    brandimage: "https://log.vtctech.xyz/ui/vtc-digital-logo.png"
+    brandimage: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
