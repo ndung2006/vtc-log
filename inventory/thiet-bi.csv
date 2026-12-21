@@ -15,7 +15,7 @@ cisco-router,Router Cisco,10.0.4.2,mang,syslog-udp,2,60,chua-thu
 nmx,NMX (Windows Server 2012 - agent 4.x),10.0.5.10,headend,agent,2,15,chua-thu
 prostream,Mux ProStream,10.0.5.11,headend,syslog-udp,2,30,chua-thu
 electra-x2,Encoder Electra X2,10.0.5.12,headend,syslog-udp,2,30,chua-thu
-proview-7100,IRD ProView 7100,10.0.5.13,headend,snmp-trap,2,30,chua-thu
+proview-7100,IRD ProView 7100 (3 may),192.168.20.71-73,headend,snmp-trap,2,30,dang-thu-gd0
 ca-irdeto,CA Irdeto,10.0.6.10,ca,syslog-tcp,2,60,chua-thu
 ca-vicas,CA ViCAS,10.0.6.11,ca,syslog-tcp,2,60,chua-thu
 ca-sumavision,CA Sumavision,10.0.6.12,ca,syslog-tcp,2,60,chua-thu
