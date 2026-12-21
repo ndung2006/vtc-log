@@ -35,6 +35,6 @@ opensearchDashboards.branding:
 opensearch_security.ui.basicauth:
   login:
     title: ""
-    subtitle: "He thong log tap trung"
+    subtitle: "VTC Digital centralized log system"
     showbrandimage: true
     brandimage: "https://log.vtctech.xyz/plugins/wazuh/assets/custom/vtc-digital-logo.svg"
