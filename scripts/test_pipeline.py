@@ -119,7 +119,7 @@ def main():
             rules_root = ET.fromstring(fh.read())
         field_tags = list(rules_root.iter("field"))
         check("decoder/rules: moi prematch/regex/field type=pcre2",
-              len(expr_tags) == 10
+              len(expr_tags) == 8
               and all(el.get("type") == "pcre2" for el in expr_tags)
               and len(field_tags) == 4
               and all(el.get("type") == "pcre2" for el in field_tags),

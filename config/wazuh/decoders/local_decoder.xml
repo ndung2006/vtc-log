@@ -64,17 +64,15 @@
 
 <!-- Decoder FortiGate co san cua Wazuh thang prematch truoc vtc-envelope
      (kiem chung 21/12/2026: decoder fortigate-firewall-v5, data khong co
-     vtc.*). Decoder con cung ten cha (sibling) boc envelope VTC1. -->
+     vtc.*). Decoder con cung ten cha (sibling, KHONG prematch - loi 2102 duplicated decoder with prematch) boc envelope VTC1. -->
 <decoder name="fortigate-firewall-v5">
   <parent>fortigate-firewall-v5</parent>
-  <prematch type="pcre2">VTC1 device_id=</prematch>
   <regex type="pcre2">VTC1 device_id=(\S+) source_ip=(\S+) received_at=(\S+) \| </regex>
   <order>vtc.device_id, vtc.source_ip, vtc.received_at</order>
 </decoder>
 
 <decoder name="fortigate-firewall-v6">
   <parent>fortigate-firewall-v6</parent>
-  <prematch type="pcre2">VTC1 device_id=</prematch>
   <regex type="pcre2">VTC1 device_id=(\S+) source_ip=(\S+) received_at=(\S+) \| </regex>
   <order>vtc.device_id, vtc.source_ip, vtc.received_at</order>
 </decoder>
