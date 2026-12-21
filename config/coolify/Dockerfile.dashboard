@@ -2,3 +2,6 @@
 ARG WAZUH_VERSION=4.14.11
 FROM wazuh/wazuh-dashboard:${WAZUH_VERSION}
 COPY config/wazuh/dashboard/opensearch_dashboards.yml /usr/share/wazuh-dashboard/config/opensearch_dashboards.yml
+COPY config/coolify/dashboard-entrypoint.sh /opt/vtc-log/dashboard-entrypoint.sh
+RUN chmod 755 /opt/vtc-log/dashboard-entrypoint.sh
+ENTRYPOINT ["/bin/sh", "/opt/vtc-log/dashboard-entrypoint.sh"]
