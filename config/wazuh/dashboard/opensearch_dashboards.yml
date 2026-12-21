@@ -34,7 +34,7 @@ opensearchDashboards.branding:
   faviconUrl: "https://log.vtctech.xyz/plugins/wazuh/assets/custom/favicon.svg"
 opensearch_security.ui.basicauth:
   login:
-    title: "VTC Digital"
+    title: ""
     subtitle: "He thong log tap trung"
     showbrandimage: true
     brandimage: "https://log.vtctech.xyz/plugins/wazuh/assets/custom/vtc-digital-logo.svg"
