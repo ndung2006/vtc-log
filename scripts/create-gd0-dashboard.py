@@ -190,4 +190,15 @@ def create_subsystems():
         print(dash_id, put("dashboard", dash_id, dash))
 
 if __name__ == "__main__":
+    if "--inspect" in sys.argv:
+        import urllib.request as u
+        for oid in ["vtc-an-ninh-mang", "gd0-do-log-vtc"]:
+            req = u.Request(f"{BASE}/api/saved_objects/dashboard/{oid}",
+                headers={"osd-xsrf": "true", "Authorization": "Basic " +
+                         base64.b64encode(f"{USER}:{PASS}".encode()).decode()})
+            with u.urlopen(req, timeout=30) as r:
+                d = json.load(r)
+            print(oid, "refs", d.get("references"))
+            print("panelsJSON", d["attributes"].get("panelsJSON", "")[:1000])
+        sys.exit(0)
     sys.exit(main())
