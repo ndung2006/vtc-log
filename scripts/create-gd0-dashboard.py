@@ -97,14 +97,30 @@ VIZ = [
 ]
 
 
+def panel_by_value(attrs, i):
+    vs = json.loads(attrs["visState"])
+    ss = json.loads(attrs["kibanaSavedObjectMeta"]["searchSourceJSON"])
+    saved = {"title": attrs["title"], "type": vs["type"],
+             "params": vs.get("params", {}), "aggs": vs.get("aggs", []),
+             "data": {"searchSource": {"index": "wazuh-archives",
+                      "query": ss.get("query", {"language": "kuery", "query": ""}),
+                      "filter": ss.get("filter", [])}}}
+    return {"version": "2.19.7", "type": "visualization",
+            "embeddableConfig": {"savedVis": saved},
+            "gridData": {"x": (i % 2) * 24, "y": (i // 2) * 15,
+                         "w": 24, "h": 15, "i": str(i + 1)}}
+
+def panel_refs(viz_list):
+    return [{"id": "wazuh-archives",
+             "name": f"panel_{i}:embeddableConfig.savedVis.data.searchSource.index",
+             "type": "index-pattern"} for i in range(len(viz_list))]
+
+
 def main():
     panels = []
     for i, (oid, attrs) in enumerate(VIZ):
         print(oid, put("visualization", oid, attrs))
-        panels.append({"version": "2.19.7", "type": "visualization",
-                       "embeddableConfig": {}, "gridData": {"x": (i % 2) * 24,
-                       "y": (i // 2) * 15, "w": 24, "h": 15,
-                       "i": str(i + 1)}, "panelRefName": f"panel_{i}"})
+        panels.append(panel_by_value(attrs, i))
     dash = {"title": "GD0 do log VTC",
             "description": "EPS/gio theo device, su kien theo device/agent, "
                            "moi ngay theo device, syslog thieu device_id",
@@ -114,7 +130,7 @@ def main():
             "kibanaSavedObjectMeta": {"searchSourceJSON": json.dumps({
                 "query": {"language": "kuery", "query": ""},
                 "filter": []})}}
-    dash["_refs"] = [{"id": oid, "name": f"panel_{i}", "type": "visualization"} for i, (oid, _) in enumerate(VIZ)]
+    dash["_refs"] = panel_refs(VIZ)
     print("dashboard", put("dashboard", "gd0-do-log-vtc", dash))
     create_subsystems()
     return 0
@@ -175,10 +191,7 @@ def create_subsystems():
         panels = []
         for i, (oid, attrs) in enumerate(viz_list):
             print(oid, put("visualization", oid, attrs))
-            panels.append({"version": "2.19.7", "type": "visualization",
-                           "embeddableConfig": {}, "gridData": {"x": (i % 2) * 24,
-                           "y": (i // 2) * 15, "w": 24, "h": 15,
-                           "i": str(i + 1)}, "panelRefName": f"panel_{i}"})
+            panels.append(panel_by_value(attrs, i))
         dash = {"title": title, "description": title,
                 "panelsJSON": json.dumps(panels),
                 "optionsJSON": json.dumps({"useMargins": True,
@@ -186,7 +199,7 @@ def create_subsystems():
                 "kibanaSavedObjectMeta": {"searchSourceJSON": json.dumps({
                     "query": {"language": "kuery", "query": ""},
                     "filter": []})}}
-        dash["_refs"] = [{"id": oid, "name": f"panel_{i}", "type": "visualization"} for i, (oid, _) in enumerate(viz_list)]
+        dash["_refs"] = panel_refs(viz_list)
         print(dash_id, put("dashboard", dash_id, dash))
 
 if __name__ == "__main__":
