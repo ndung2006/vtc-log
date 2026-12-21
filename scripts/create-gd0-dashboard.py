@@ -85,8 +85,8 @@ def main():
     panels = []
     for i, (oid, attrs) in enumerate(VIZ):
         print(oid, put("visualization", oid, attrs))
-        panels.append({"version": "2.19.0", "type": "visualization",
-                       "id": oid, "gridData": {"x": (i % 2) * 24,
+        panels.append({"version": "2.19.7", "type": "visualization",
+                       "embeddableConfig": {}, "gridData": {"x": (i % 2) * 24,
                        "y": (i // 2) * 15, "w": 24, "h": 15,
                        "i": str(i + 1)}, "panelRefName": f"panel_{i}"})
     dash = {"title": "GD0 do log VTC",
@@ -159,8 +159,8 @@ def create_subsystems():
         panels = []
         for i, (oid, attrs) in enumerate(viz_list):
             print(oid, put("visualization", oid, attrs))
-            panels.append({"version": "2.19.0", "type": "visualization",
-                           "id": oid, "gridData": {"x": (i % 2) * 24,
+            panels.append({"version": "2.19.7", "type": "visualization",
+                           "embeddableConfig": {}, "gridData": {"x": (i % 2) * 24,
                            "y": (i // 2) * 15, "w": 24, "h": 15,
                            "i": str(i + 1)}, "panelRefName": f"panel_{i}"})
         dash = {"title": title, "description": title,
