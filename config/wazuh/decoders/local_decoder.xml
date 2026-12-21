@@ -62,6 +62,14 @@
   <order>srcip, user, openvpn.result</order>
 </decoder>
 
+<decoder name="vtc-headend">
+  <parent>vtc-envelope</parent>
+  <use_own_name>true</use_own_name>
+  <prematch type="pcre2">SNMPTRAP</prematch>
+  <regex type="pcre2">SNMPTRAP host=(\S+)</regex>
+  <order>headend.host</order>
+</decoder>
+
 <!-- Decoder FortiGate co san cua Wazuh thang prematch truoc vtc-envelope
      (kiem chung 21/12/2026: decoder fortigate-firewall-v5, data khong co
      vtc.*). Decoder con cung ten cha (sibling, KHONG prematch - loi 2102 duplicated decoder with prematch) boc envelope VTC1. -->
