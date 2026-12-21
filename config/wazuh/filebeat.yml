@@ -26,6 +26,15 @@ output.elasticsearch:
   #ssl.certificate: '/etc/ssl/filebeat.pem'
   #ssl.key: '/etc/ssl/filebeat.key'
 
+# Tang toc nap backlog GĐ0: bulk lon hon, nhieu worker song song.
+queue.mem:
+  events: 16384
+  flush.min_events: 4096
+  flush.timeout: 2s
+output.elasticsearch.bulk_max_size: 2000
+output.elasticsearch.worker: 4
+output.elasticsearch.compression_level: 1
+
 logging.metrics.enabled: false
 
 seccomp:
