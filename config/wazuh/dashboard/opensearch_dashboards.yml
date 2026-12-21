@@ -23,18 +23,18 @@ uiSettings.overrides.defaultRoute: /app/wz-home
 opensearchDashboards.branding:
   applicationTitle: "VTC Digital - He thong log tap trung"
   logo:
-    defaultUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
-    darkModeUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
+    defaultUrl: "https://log.vtctech.xyz/plugins/wazuh/assets/custom/vtc-digital-logo.svg"
+    darkModeUrl: "https://log.vtctech.xyz/plugins/wazuh/assets/custom/vtc-digital-logo.svg"
   loadingLogo:
-    defaultUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
-    darkModeUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
+    defaultUrl: "https://log.vtctech.xyz/plugins/wazuh/assets/custom/vtc-digital-logo.svg"
+    darkModeUrl: "https://log.vtctech.xyz/plugins/wazuh/assets/custom/vtc-digital-logo.svg"
   mark:
-    defaultUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
-    darkModeUrl: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
-  faviconUrl: "https://log.vtctech.xyz/ui/favicon.svg"
+    defaultUrl: "https://log.vtctech.xyz/plugins/wazuh/assets/custom/vtc-digital-logo.svg"
+    darkModeUrl: "https://log.vtctech.xyz/plugins/wazuh/assets/custom/vtc-digital-logo.svg"
+  faviconUrl: "https://log.vtctech.xyz/plugins/wazuh/assets/custom/favicon.svg"
 opensearch_security.ui.basicauth:
   login:
     title: "VTC Digital"
     subtitle: "He thong log tap trung"
     showbrandimage: true
-    brandimage: "https://log.vtctech.xyz/ui/vtc-digital-logo.svg"
+    brandimage: "https://log.vtctech.xyz/plugins/wazuh/assets/custom/vtc-digital-logo.svg"
