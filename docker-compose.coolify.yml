@@ -348,7 +348,7 @@ services:
       - manifest-data:/manifest
       - wazuh-logs:/wazuh-logs:ro
       - indexer-data:/index:ro
-    networks: [core]
+    networks: [core, egress]
     deploy:
       resources:
         limits:
@@ -410,3 +410,5 @@ volumes:
   manifest-data:
   syslogng-buffer:
   relay-queue:
+  egress:
+    driver: bridge
