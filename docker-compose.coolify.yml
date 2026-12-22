@@ -389,6 +389,8 @@ networks:
   # chính thức tách ingest/core(internal)/admin/backup/egress.
   core:
     driver: bridge
+  egress:
+    driver: bridge
 
 volumes:
   wazuh-certs:
@@ -410,5 +412,3 @@ volumes:
   manifest-data:
   syslogng-buffer:
   relay-queue:
-  egress:
-    driver: bridge
