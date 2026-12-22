@@ -82,9 +82,10 @@ def check_sources(sources, raw_dir, now, include_not_collecting=False):
     for src in sources:
         if src["nguong_im_lang_phut"] <= 0:
             continue
-        if src["trang_thai"] != "dang-thu" and not include_not_collecting:
+        if not src["trang_thai"].startswith("dang-thu") and not include_not_collecting:
             continue
-        mtime = latest_mtime(raw_dir, src["device_id"], src["cach_thu"])
+        raw_id = {"proview-7100": "headend"}.get(src["device_id"], src["device_id"])
+        mtime = latest_mtime(raw_dir, raw_id, src["cach_thu"])
         if mtime is None:
             minutes = None
             silent = True

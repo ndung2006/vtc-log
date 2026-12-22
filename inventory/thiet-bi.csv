@@ -12,7 +12,7 @@ linux-luuchieu,Luu chieu (Ubuntu/Docker),10.0.9.30,quan-tri,agent,2,15,chua-thu
 linux-psi-si,PSI/SI (Linux),10.0.5.30,headend,agent,2,30,chua-thu
 cisco-switch,Switch Cisco,10.0.4.1,mang,syslog-udp,2,60,chua-thu
 cisco-router,Router Cisco,10.0.4.2,mang,syslog-udp,2,60,chua-thu
-main-barrowa,Main Barrowa NMX (Windows Server 2012 R2 - agent 4.14.11),192.168.20.230,headend,agent,2,15,dang-thu-gd0
+main-barrowa,Main Barrowa NMX (Windows Server 2012 R2 - agent 4.14.11),192.168.20.230,headend,agent,2,30,dang-thu-gd0
 prostream,Mux ProStream,10.0.5.11,headend,syslog-udp,2,30,chua-thu
 electra-x2,Encoder Electra X2,10.0.5.12,headend,syslog-udp,2,30,chua-thu
 proview-7100,IRD ProView 7100 (3 may),192.168.20.71-73,headend,snmp-trap,2,30,dang-thu-gd0
@@ -27,5 +27,5 @@ acu-anten,ACU anten,10.0.7.14,uplink,snmp-trap,3,60,chua-thu
 dataminer,Dataminer (chuyen tiep canh bao),10.0.5.50,headend,syslog-tcp,3,30,chua-thu
 nas-samba,NAS/Samba audit log,10.0.8.10,luu-tru,syslog-tcp,3,120,chua-thu
 khanh-hoa,Tram Khanh Hoa (collector log-kh-01),10.0.20.1,khanh-hoa,syslog-tls,2,15,chua-thu
-epg-ubuntu,May EPG psi (Ubuntu 24.04 - agent 4.14.11),192.168.90.12,it,agent,1,15,dang-thu-gd0
-vtcaio-ubuntu,May VTCAIO digital (Ubuntu - agent 4.14.11),192.168.90.11,it,agent,1,15,dang-thu-gd0
+epg-ubuntu,May EPG psi (Ubuntu 24.04 - agent 4.14.11),192.168.90.12,it,agent,1,30,dang-thu-gd0
+vtcaio-ubuntu,May VTCAIO digital (Ubuntu - agent 4.14.11),192.168.90.11,it,agent,1,30,dang-thu-gd0
