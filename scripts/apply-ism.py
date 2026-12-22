@@ -91,6 +91,15 @@ def apply_policies(base_url, username, password, payloads, insecure=False):
         status, _body = _request("PUT", url, username, password, payload,
                                  insecure=insecure)
         applied.append((name, status))
+        # Gan policy vao ca index da ton tai (ism_template chi gan index moi)
+        pat = "wazuh-alerts-4.x-*" if "alerts" in name else "wazuh-archives-4.x-*"
+        try:
+            st, _b = _request("POST", f"{base}/_plugins/_ism/add/{pat}",
+                              username, password, {"policy_id": name},
+                              insecure=insecure)
+            applied.append((f"add {pat}", st))
+        except Exception as exc:
+            applied.append((f"add {pat} loi {exc}", 0))
     return applied
 
 
