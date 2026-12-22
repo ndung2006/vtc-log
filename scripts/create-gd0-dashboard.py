@@ -185,11 +185,19 @@ SUBSYSTEMS = [
         ("ep-level", terms_vis("Muc canh bao", "rule.level",
          "not agent.name: wazuh.manager")),
     ]),
-    ("vtc-phat-song", "VTC Phat song (headend)", [
+    ("vtc-headend", "VTC Headend", [
         ("bc-host", terms_vis("Trap theo may ProView", "data.headend.host",
          "data.vtc.device_id: headend")),
         ("bc-count", metric_vis("Tong trap headend",
          "data.vtc.device_id: headend")),
+    ]),
+    ("vtc-uplink", "VTC Uplink", [
+        ("up-host", terms_vis("Trap/log theo thiet bi uplink", "data.headend.host",
+         "data.vtc.device_id: uplink")),
+        ("up-count", metric_vis("Tong su kien uplink",
+         "data.vtc.device_id: uplink")),
+        ("up-decoder", terms_vis("Su kien uplink theo decoder", "decoder.name",
+         "data.vtc.device_id: uplink")),
     ]),
     ("vtc-he-thong", "VTC Suc khoe he thong log", [
         ("sys-decoder", terms_vis("Su kien theo decoder", "decoder.name")),
@@ -201,6 +209,7 @@ SUBSYSTEMS = [
 ]
 
 def create_subsystems():
+    print("delete vtc-phat-song", delete("dashboard", "vtc-phat-song"))
     for dash_id, title, viz_list in SUBSYSTEMS:
         panels = []
         for i, (oid, attrs) in enumerate(viz_list):
