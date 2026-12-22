@@ -199,6 +199,16 @@ SUBSYSTEMS = [
         ("up-decoder", terms_vis("Su kien uplink theo decoder", "decoder.name",
          "data.vtc.device_id: uplink")),
     ]),
+    ("vtc-switch", "VTC Switch (Cisco)", [
+        ("sw-count", metric_vis("Tong log switch",
+         "data.vtc.device_id: cisco-network")),
+        ("sw-config", metric_vis("Su kien cau hinh switch",
+         "data.vtc.device_id: cisco-network AND full_log: CONFIG_I")),
+        ("sw-link", metric_vis("Su kien link up/down",
+         "data.vtc.device_id: cisco-network AND (full_log: LINK OR full_log: LINEPROTO)")),
+        ("sw-decoder", terms_vis("Log switch theo decoder", "decoder.name",
+         "data.vtc.device_id: cisco-network")),
+    ]),
     ("vtc-he-thong", "VTC Suc khoe he thong log", [
         ("sys-decoder", terms_vis("Su kien theo decoder", "decoder.name")),
         ("sys-nodevice", metric_vis("Syslog khong tach duoc device_id",
