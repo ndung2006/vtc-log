@@ -10,7 +10,7 @@ windows-mssql,May chu Windows MSSQL,10.0.9.20,quan-tri,agent,1,15,chua-thu
 windows-admin,May chu quan tri Windows,10.0.9.21,quan-tri,agent,1,15,chua-thu
 linux-luuchieu,Luu chieu (Ubuntu/Docker),10.0.9.30,quan-tri,agent,2,15,chua-thu
 linux-psi-si,PSI/SI (Linux),10.0.5.30,headend,agent,2,30,chua-thu
-cisco-switch,Switch_Input_HTmoi Cisco,192.168.20.99,headend,syslog-udp+snmp-trap,2,60,dang-thu-gd0
+cisco-network,Switch_Input_HTmoi Cisco,192.168.20.99,headend,syslog-udp+snmp-trap,2,60,dang-thu-gd0
 cisco-router,Router Cisco,10.0.4.2,mang,syslog-udp,2,60,chua-thu
 main-barrowa,Main Barrowa NMX (Windows Server 2012 R2 - agent 4.14.11),192.168.20.230,headend,agent,2,30,dang-thu-gd0
 prostream,Mux ProStream,10.0.5.11,headend,syslog-udp,2,30,chua-thu
