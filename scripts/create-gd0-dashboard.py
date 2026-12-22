@@ -100,19 +100,32 @@ VIZ = [
 def panel_by_value(attrs, i):
     vs = json.loads(attrs["visState"])
     ss = json.loads(attrs["kibanaSavedObjectMeta"]["searchSourceJSON"])
-    saved = {"title": attrs["title"], "type": vs["type"],
-             "params": vs.get("params", {}), "aggs": vs.get("aggs", []),
-             "data": {"searchSource": {"index": "wazuh-archives",
-                      "query": ss.get("query", {"language": "kuery", "query": ""}),
-                      "filter": ss.get("filter", [])}}}
+    panel_index = str(i + 1)
+    # Dinh dang savedVis by-value cua OpenSearch Dashboards:
+    # aggs nam trong data.aggs (khong phai savedVis.aggs), kem id/uiState.
+    # panelIndex phai khop gridData.i, thieu truong nay dashboard trang.
+    saved = {"id": "", "title": attrs["title"], "description": "",
+             "type": vs["type"], "params": vs.get("params", {}),
+             "uiState": {},
+             "data": {"aggs": vs.get("aggs", []),
+                      "searchSource": {
+                          "indexRefName": (
+                              f"{panel_index}:embeddableConfig.savedVis"
+                              ".data.searchSource.index"),
+                          "query": ss.get("query",
+                                          {"language": "kuery", "query": ""}),
+                          "filter": ss.get("filter", [])}}}
     return {"version": "2.19.7", "type": "visualization",
+            "panelIndex": panel_index,
+            "title": attrs["title"],
             "embeddableConfig": {"savedVis": saved},
             "gridData": {"x": (i % 2) * 24, "y": (i // 2) * 15,
-                         "w": 24, "h": 15, "i": str(i + 1)}}
+                         "w": 24, "h": 15, "i": panel_index}}
 
 def panel_refs(viz_list):
     return [{"id": "wazuh-archives",
-             "name": f"panel_{i}:embeddableConfig.savedVis.data.searchSource.index",
+             "name": (f"{i + 1}:embeddableConfig.savedVis"
+                      ".data.searchSource.index"),
              "type": "index-pattern"} for i in range(len(viz_list))]
 
 
