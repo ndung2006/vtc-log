@@ -233,7 +233,6 @@ services:
     environment:
       INDEXER_URL: https://wazuh.indexer:9200
       INDEXER_USERNAME: admin
-      SNMP_COMMUNITY: ${SNMP_COMMUNITY:-}
       INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD}
       FILEBEAT_SSL_VERIFICATION_MODE: full
       SSL_CERTIFICATE_AUTHORITIES: /etc/ssl/root-ca.pem
@@ -341,6 +340,9 @@ services:
       INDEXER_USERNAME: admin
       INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD}
       RELAY_SHARED_SECRET: ${RELAY_SHARED_SECRET}
+      # proview-poll.py chay cron trong container integrity nay,
+      # community phai o day chu khong phai wazuh.manager.
+      SNMP_COMMUNITY: ${SNMP_COMMUNITY:-}
     volumes:
       - raw-data:/raw
       - manifest-data:/manifest

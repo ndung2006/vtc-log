@@ -672,6 +672,31 @@ def main():
               "da bat filebeat archives" in init_mgr
               and "archives enabled" in docker_mgr)
 
+        # 20e. proview-poll cron trong integrity: community phai cap
+        # cho integrity (ca hai compose), khong phai wazuh.manager;
+        # image integrity phai co snmpget (vap 22/12/2026).
+        try:
+            import yaml
+            with open(os.path.join(REPO, "docker-compose.yml"),
+                      encoding="utf-8") as fh:
+                official = yaml.safe_load(fh)
+            poll_ok = (
+                "SNMP_COMMUNITY" in csvcs["integrity"]["environment"]
+                and "SNMP_COMMUNITY" not in
+                csvcs["wazuh.manager"]["environment"]
+                and "SNMP_COMMUNITY" in
+                official["services"]["integrity"]["environment"]
+                and "net-snmp-tools" in open(os.path.join(
+                    REPO, "config/coolify/Dockerfile.integrity"),
+                    encoding="utf-8").read()
+                and "net-snmp-tools" in open(os.path.join(
+                    REPO, "config/integrity/Dockerfile"),
+                    encoding="utf-8").read())
+        except Exception:  # noqa: BLE001
+            poll_ok = False
+        check("proview-poll: community o integrity + co snmpget",
+              poll_ok)
+
         # 21. merge-ossec.py: idempotent tren ossec.conf mau, giu remote
         # secure mac dinh, khong nhan doi global/remote/integration.
         merge_mod = load_module("merge_ossec", "config/coolify/merge-ossec.py")

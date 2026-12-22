@@ -224,6 +224,9 @@ services:
       INDEXER_USERNAME: admin
       INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD}
       RELAY_SHARED_SECRET: ${RELAY_SHARED_SECRET:-}
+      # proview-poll.py cron trong container nay; core internal nen
+      # ban chinh thuc can them duong toi LAN headend moi poll duoc.
+      SNMP_COMMUNITY: ${SNMP_COMMUNITY:-}
     volumes:
       - ${RAW_DIR:-/data/raw}:/raw
       - ${MANIFEST_DIR:-/data/manifest}:/manifest
