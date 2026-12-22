@@ -4,7 +4,7 @@
 # bind-mount tren may rieng.
 ARG ALPINE_VERSION=3.24.4
 FROM alpine:${ALPINE_VERSION}
-RUN apk add --no-cache python3 tzdata
+RUN apk add --no-cache python3 tzdata net-snmp-tools
 COPY config/integrity/crontab /etc/crontabs/root
 COPY config/integrity/run-daily.sh /usr/local/bin/run-daily.sh
 COPY scripts/ /opt/vtc-log/scripts/

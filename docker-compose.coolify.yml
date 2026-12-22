@@ -233,6 +233,7 @@ services:
     environment:
       INDEXER_URL: https://wazuh.indexer:9200
       INDEXER_USERNAME: admin
+      SNMP_COMMUNITY: ${SNMP_COMMUNITY:-}
       INDEXER_PASSWORD: ${WAZUH_INDEXER_PASSWORD}
       FILEBEAT_SSL_VERIFICATION_MODE: full
       SSL_CERTIFICATE_AUTHORITIES: /etc/ssl/root-ca.pem
