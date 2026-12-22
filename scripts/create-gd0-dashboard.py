@@ -109,6 +109,7 @@ def panel_by_value(attrs, i):
              "uiState": {},
              "data": {"aggs": vs.get("aggs", []),
                       "searchSource": {
+                          "index": "wazuh-archives",
                           "indexRefName": (
                               f"{panel_index}:embeddableConfig.savedVis"
                               ".data.searchSource.index"),
