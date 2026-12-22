@@ -170,7 +170,7 @@ SUBSYSTEMS = [
         ("net-dstport", terms_vis("Cong dich nhieu nhat", "data.dstport",
          "data.vtc.device_id: fortigate-100d")),
         ("net-login-fail", metric_vis("Dang nhap that bai",
-         'rule.description: "failed login" or rule.description: "Login failed"')),
+         'rule.groups: authentication_failed')),
     ]),
     ("vtc-xac-thuc", "VTC Xac thuc va tai khoan", [
         ("auth-user", terms_vis("Tai khoan bi thu nhieu nhat", "data.dstuser")),
