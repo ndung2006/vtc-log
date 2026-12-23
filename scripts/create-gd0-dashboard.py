@@ -224,6 +224,16 @@ SUBSYSTEMS = [
         ("sw-decoder", terms_vis("Log switch theo decoder", "decoder.name",
          "data.vtc.device_id: cisco-network")),
     ]),
+    ("vtc-switch-99-bw", "VTC Switch .99 - Bang thong", [
+        ("sw99-bw-in", avg_terms_vis("Vao trung binh Mbps theo cong",
+         "data.switch.in_mbps", "data.switch.if",
+         "data.switch.host: 192.168.20.99")),
+        ("sw99-bw-out", avg_terms_vis("Ra trung binh Mbps theo cong",
+         "data.switch.out_mbps", "data.switch.if",
+         "data.switch.host: 192.168.20.99")),
+        ("sw99-count", metric_vis("Mau poll bang thong",
+         "data.switch.host: 192.168.20.99")),
+    ]),
     ("vtc-he-thong", "VTC Suc khoe he thong log", [
         ("sys-decoder", terms_vis("Su kien theo decoder", "decoder.name")),
         ("sys-nodevice", metric_vis("Syslog khong tach duoc device_id",
