@@ -64,25 +64,25 @@ DEVICE_TERMS = {"id": "3", "enabled": True, "type": "terms",
                 "params": {"field": "data.vtc.device_id", "size": 10,
                            "order": "desc", "orderBy": "1"}}
 VIZ = [
-    ("gd0-eps-theo-nguon", vis("GD0 su kien/gio theo device", "histogram", [
+    ("gd0-eps-theo-nguon", vis("GĐ0 sự kiện/giờ theo thiết bị", "histogram", [
         COUNT,
         {"id": "2", "enabled": True, "type": "date_histogram",
          "schema": "segment", "params": {"field": "@timestamp",
          "interval": "h", "min_doc_count": 0}},
         DEVICE_TERMS], query="data.vtc.device_id: *")),
-    ("gd0-theo-device", vis("GD0 su kien theo device", "pie", [
+    ("gd0-theo-device", vis("GĐ0 sự kiện theo thiết bị", "pie", [
         COUNT,
         {"id": "2", "enabled": True, "type": "terms", "schema": "segment",
          "params": {"field": "data.vtc.device_id", "size": 10,
                     "order": "desc", "orderBy": "1"}}],
         query="data.vtc.device_id: *")),
-    ("gd0-theo-agent", vis("GD0 su kien theo agent (tru manager)", "pie", [
+    ("gd0-theo-agent", vis("GĐ0 sự kiện theo agent (trừ manager)", "pie", [
         COUNT,
         {"id": "2", "enabled": True, "type": "terms", "schema": "segment",
          "params": {"field": "agent.name", "size": 10,
                     "order": "desc", "orderBy": "1"}}],
         query="not agent.name: wazuh.manager")),
-    ("gd0-moi-ngay-device", vis("GD0 su kien moi ngay theo device", "table", [
+    ("gd0-moi-ngay-device", vis("GĐ0 sự kiện mỗi ngày theo thiết bị", "table", [
         COUNT,
         {"id": "2", "enabled": True, "type": "date_histogram",
          "schema": "segment", "params": {"field": "@timestamp",
@@ -92,7 +92,7 @@ VIZ = [
                     "order": "desc", "orderBy": "1"}}],
         query="data.vtc.device_id: *")),
     ("gd0-syslog-khong-device",
-     vis("GD0 syslog khong tach duoc device_id", "metric", [COUNT],
+     vis("GĐ0 syslog không tách được device_id", "metric", [COUNT],
          query="agent.name: wazuh.manager and not data.vtc.device_id: *")),
 ]
 
@@ -135,7 +135,7 @@ def main():
     for i, (oid, attrs) in enumerate(VIZ):
         print(oid, put("visualization", oid, attrs))
         panels.append(panel_by_value(attrs, i))
-    dash = {"title": "GD0 do log VTC",
+    dash = {"title": "GĐ0 đo log VTC",
             "description": "EPS/gio theo device, su kien theo device/agent, "
                            "moi ngay theo device, syslog thieu device_id",
             "panelsJSON": json.dumps(panels),
@@ -171,84 +171,84 @@ def avg_terms_vis(title, avg_field, terms_field, query=""):
                     "orderBy": "1"}}], query=query)
 
 SUBSYSTEMS = [
-    ("vtc-an-ninh-mang", "VTC An ninh mang (FortiGate)", [
-        ("net-action", terms_vis("Hanh dong FortiGate", "data.action",
+    ("vtc-an-ninh-mang", "VTC An ninh mạng (FortiGate)", [
+        ("net-action", terms_vis("Hành động FortiGate", "data.action",
          "data.vtc.device_id: fortigate-100d")),
-        ("net-srcip", terms_vis("IP nguon nhieu nhat", "data.srcip",
+        ("net-srcip", terms_vis("IP nguồn nhiều nhất", "data.srcip",
          "data.vtc.device_id: fortigate-100d")),
-        ("net-dstport", terms_vis("Cong dich nhieu nhat", "data.dstport",
+        ("net-dstport", terms_vis("Cổng đích nhiều nhất", "data.dstport",
          "data.vtc.device_id: fortigate-100d")),
-        ("net-login-fail", metric_vis("Dang nhap that bai",
+        ("net-login-fail", metric_vis("Đăng nhập thất bại",
          'rule.groups: authentication_failed')),
     ]),
-    ("vtc-xac-thuc", "VTC Xac thuc va tai khoan", [
-        ("auth-user", terms_vis("Tai khoan bi thu nhieu nhat", "data.dstuser")),
-        ("auth-rule", terms_vis("Su kien xac thuc", "rule.description",
+    ("vtc-xac-thuc", "VTC Xác thực và tài khoản", [
+        ("auth-user", terms_vis("Tài khoản bị thử nhiều nhất", "data.dstuser")),
+        ("auth-rule", terms_vis("Sự kiện xác thực", "rule.description",
          'rule.groups: authentication_failed or rule.groups: authentication_success')),
     ]),
-    ("vtc-endpoint", "VTC Endpoint (agent may chu)", [
-        ("ep-agent", terms_vis("Su kien theo agent", "agent.name",
+    ("vtc-endpoint", "VTC Endpoint (agent máy chủ)", [
+        ("ep-agent", terms_vis("Sự kiện theo agent", "agent.name",
          "not agent.name: wazuh.manager")),
-        ("ep-rule", terms_vis("Canh bao endpoint nhieu nhat",
+        ("ep-rule", terms_vis("Cảnh báo endpoint nhiều nhất",
          "rule.description", "not agent.name: wazuh.manager")),
-        ("ep-level", terms_vis("Muc canh bao", "rule.level",
+        ("ep-level", terms_vis("Mức cảnh báo", "rule.level",
          "not agent.name: wazuh.manager")),
     ]),
     ("vtc-headend", "VTC Headend", [
-        ("bc-host", terms_vis("Trap theo may ProView", "data.headend.host",
+        ("bc-host", terms_vis("Trap theo máy ProView", "data.headend.host",
          "data.vtc.device_id: headend")),
-        ("bc-count", metric_vis("Tong trap headend",
+        ("bc-count", metric_vis("Tổng trap headend",
          "data.vtc.device_id: headend")),
     ]),
     ("vtc-uplink", "VTC Uplink", [
-        ("up-host", terms_vis("Trap/log theo thiet bi uplink", "data.headend.host",
+        ("up-host", terms_vis("Trap/log theo thiết bị uplink", "data.headend.host",
          "data.vtc.device_id: uplink")),
-        ("up-count", metric_vis("Tong su kien uplink",
+        ("up-count", metric_vis("Tổng sự kiện uplink",
          "data.vtc.device_id: uplink")),
-        ("up-decoder", terms_vis("Su kien uplink theo decoder", "decoder.name",
+        ("up-decoder", terms_vis("Sự kiện uplink theo decoder", "decoder.name",
          "data.vtc.device_id: uplink")),
     ]),
     ("vtc-switch", "VTC Switch (Cisco)", [
-        ("sw-count", metric_vis("Tong log switch",
+        ("sw-count", metric_vis("Tổng log switch",
          "data.vtc.device_id: cisco-network")),
-        ("sw-config", metric_vis("Su kien cau hinh switch",
+        ("sw-config", metric_vis("Sự kiện cấu hình switch",
          "data.vtc.device_id: cisco-network AND full_log: CONFIG_I")),
-        ("sw-link", metric_vis("Su kien link up/down",
+        ("sw-link", metric_vis("Sự kiện link up/down",
          "data.vtc.device_id: cisco-network AND (full_log: LINK OR full_log: LINEPROTO)")),
-        ("sw-bw-in", avg_terms_vis("Bang thong vao trung binh Mbps theo cong",
+        ("sw-bw-in", avg_terms_vis("Băng thông vào trung bình Mbps theo cổng",
          "data.switch.in_mbps_num", "data.switch.if",
          "data.vtc.device_id: cisco-network")),
-        ("sw-bw-out", avg_terms_vis("Bang thong ra trung binh Mbps theo cong",
+        ("sw-bw-out", avg_terms_vis("Băng thông ra trung bình Mbps theo cổng",
          "data.switch.out_mbps_num", "data.switch.if",
          "data.vtc.device_id: cisco-network")),
         ("sw-decoder", terms_vis("Log switch theo decoder", "decoder.name",
          "data.vtc.device_id: cisco-network")),
     ]),
-    ("vtc-switch-99-bw", "VTC Switch .99 - Bang thong", [
-        ("sw99-bw-in", avg_terms_vis("Vao trung binh Mbps theo cong",
+    ("vtc-switch-99-bw", "VTC Switch .99 - Băng thông", [
+        ("sw99-bw-in", avg_terms_vis("Vào trung bình Mbps theo cổng",
          "data.switch.in_mbps_num", "data.switch.if",
          "data.switch.host: 192.168.20.99")),
-        ("sw99-bw-out", avg_terms_vis("Ra trung binh Mbps theo cong",
+        ("sw99-bw-out", avg_terms_vis("Ra trung bình Mbps theo cổng",
          "data.switch.out_mbps_num", "data.switch.if",
          "data.switch.host: 192.168.20.99")),
-        ("sw99-count", metric_vis("Mau poll bang thong",
+        ("sw99-count", metric_vis("Mẫu poll băng thông",
          "data.switch.host: 192.168.20.99")),
     ]),
-    ("vtc-firewall-bw", "VTC Firewall - Bang thong", [
-        ("fw-bw-in", avg_terms_vis("Vao trung binh Mbps theo cong",
+    ("vtc-firewall-bw", "VTC Firewall - Băng thông", [
+        ("fw-bw-in", avg_terms_vis("Vào trung bình Mbps theo cổng",
          "data.switch.in_mbps_num", "data.switch.if",
          "data.switch.host: 192.168.90.1")),
-        ("fw-bw-out", avg_terms_vis("Ra trung binh Mbps theo cong",
+        ("fw-bw-out", avg_terms_vis("Ra trung bình Mbps theo cổng",
          "data.switch.out_mbps_num", "data.switch.if",
          "data.switch.host: 192.168.90.1")),
-        ("fw-count", metric_vis("Mau poll bang thong firewall",
+        ("fw-count", metric_vis("Mẫu poll băng thông firewall",
          "data.switch.host: 192.168.90.1")),
     ]),
-    ("vtc-he-thong", "VTC Suc khoe he thong log", [
-        ("sys-decoder", terms_vis("Su kien theo decoder", "decoder.name")),
-        ("sys-nodevice", metric_vis("Syslog khong tach duoc device_id",
+    ("vtc-he-thong", "VTC Sức khỏe hệ thống log", [
+        ("sys-decoder", terms_vis("Sự kiện theo decoder", "decoder.name")),
+        ("sys-nodevice", metric_vis("Syslog không tách được device_id",
          "agent.name: wazuh.manager and not data.vtc.device_id: *")),
-        ("sys-device", terms_vis("Su kien theo device",
+        ("sys-device", terms_vis("Sự kiện theo thiết bị",
          "data.vtc.device_id", "data.vtc.device_id: *")),
     ]),
 ]
