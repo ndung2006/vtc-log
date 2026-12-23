@@ -161,6 +161,15 @@ def terms_vis(title, field, query=""):
 def metric_vis(title, query=""):
     return vis(title, "metric", [COUNT], query=query)
 
+
+def avg_terms_vis(title, avg_field, terms_field, query=""):
+    return vis(title, "horizontal_bar", [
+        {"id": "1", "enabled": True, "type": "avg", "schema": "metric",
+         "params": {"field": avg_field}},
+        {"id": "2", "enabled": True, "type": "terms", "schema": "segment",
+         "params": {"field": terms_field, "size": 15, "order": "desc",
+                    "orderBy": "1"}}], query=query)
+
 SUBSYSTEMS = [
     ("vtc-an-ninh-mang", "VTC An ninh mang (FortiGate)", [
         ("net-action", terms_vis("Hanh dong FortiGate", "data.action",
@@ -206,6 +215,12 @@ SUBSYSTEMS = [
          "data.vtc.device_id: cisco-network AND full_log: CONFIG_I")),
         ("sw-link", metric_vis("Su kien link up/down",
          "data.vtc.device_id: cisco-network AND (full_log: LINK OR full_log: LINEPROTO)")),
+        ("sw-bw-in", avg_terms_vis("Bang thong vao trung binh Mbps theo cong",
+         "data.switch.in_mbps", "data.switch.if",
+         "data.vtc.device_id: cisco-network")),
+        ("sw-bw-out", avg_terms_vis("Bang thong ra trung binh Mbps theo cong",
+         "data.switch.out_mbps", "data.switch.if",
+         "data.vtc.device_id: cisco-network")),
         ("sw-decoder", terms_vis("Log switch theo decoder", "decoder.name",
          "data.vtc.device_id: cisco-network")),
     ]),

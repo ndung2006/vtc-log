@@ -95,3 +95,10 @@
   Mọi decoder mới đều là con trực tiếp của vtc-envelope + use_own_name,
   không lồng thêm cấp.
 -->
+<decoder name="vtc-netpoll">
+  <parent>vtc-envelope</parent>
+  <use_own_name>true</use_own_name>
+  <prematch type="pcre2">NET_POLL</prematch>
+  <regex type="pcre2">VTC1 device_id=(\S+) source_ip=(\S+) received_at=(\S+) \| NET_POLL host=(\S+) if=(\S+) idx=(\d+) in_mbps=([0-9.]+) out_mbps=([0-9.]+)</regex>
+  <order>vtc.device_id, vtc.source_ip, vtc.received_at, switch.host, switch.if, switch.idx, switch.in_mbps, switch.out_mbps</order>
+</decoder>
