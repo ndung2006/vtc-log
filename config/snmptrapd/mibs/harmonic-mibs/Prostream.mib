@@ -1,0 +1,5448 @@
+-- ***********************************************************
+-- NOTICE
+-- Copyright 1994-2000 by Harmonic Inc.
+-- ALL RIGHTS RESERVED
+-- 
+-- The information in this document is subject to change 
+-- without notice.  The information contained herein is 
+-- provided "AS IS" and Harmonic Inc. makes no warranty, 
+-- either express or implied, as to the use, operation, 
+-- condition or performance. Harmonic Inc. assumes no 
+-- responsibility for any errors that may appear in this 
+-- document.
+-- 
+-- HARMONIC INC. SHALL NOT BE LIABLE FOR ANY ERRORS OR 
+-- OMISSIONS CONTAINED HEREIN OR FOR ANY DAMAGES RESULTING 
+-- FROM THE FURNISHING, PERFORMANCE, OR USE OF THIS MATERIAL.
+-- 
+-- Unauthorized duplication, distribution or sale are 
+-- strictly prohibited.
+-- ***********************************************************
+   
+HARMONIC-PROSTREAM-MIB DEFINITIONS ::= BEGIN
+
+	IMPORTS  
+	    --PhysAddress, DisplayString
+		--	FROM RFC1213-MIB 
+		enterprises, IpAddress
+			FROM RFC1155-SMI
+		MODULE-IDENTITY , OBJECT-TYPE
+			FROM SNMPv2-SMI  
+		TEXTUAL-CONVENTION 
+			FROM SNMPv2-TC			
+		TRAP-TYPE
+			FROM RFC-1215;  
+	     
+	--
+	-- Object Identifiers
+	--  
+	harmonic OBJECT IDENTIFIER ::= { enterprises 1563 }
+     	
+	prostream OBJECT IDENTIFIER ::= { harmonic 1 }
+	
+ 		  DisplayString ::=
+              OCTET STRING
+          -- This data type is used to model textual information taken
+          -- from the NVT ASCII character set.  By convention, objects
+          -- with this syntax are declared as having
+          --
+          --      SIZE (0..255)
+
+
+	
+prostreamAlarms	OBJECT IDENTIFIER ::= { prostream 1 }  
+
+-- Textual Conventions
+     
+HAlarmStatusType ::= TEXTUAL-CONVENTION
+STATUS    current
+DESCRIPTION
+" An enumeration that describes the alarm status"
+	SYNTAX INTEGER
+		{
+		on(1),
+		off(2)
+		}   
+
+    
+prostreamPlatform   OBJECT IDENTIFIER ::= { prostream 2 }
+
+--Platform General data
+platformSerialNumber    OBJECT-TYPE
+
+    SYNTAX   DisplayString (SIZE(0..64))
+    MAX-ACCESS  read-only
+    STATUS  current
+    DESCRIPTION
+        "Device's serial number"
+    ::= { prostreamPlatform 1 }
+    
+    		
+HAlarmSeverityType ::= TEXTUAL-CONVENTION
+STATUS    current
+DESCRIPTION
+" An enumeration that describes the alarm severity"
+	SYNTAX INTEGER
+			{
+			inform(1),
+			notice(2),
+			warning(3),
+			error(4),
+			critical(5),
+			alert(6),
+			emergency(7)
+			}
+		
+--Alarm Objects
+
+prostreamAlarmObjects	OBJECT IDENTIFIER ::= { prostreamAlarms 1 }
+
+prostreamAlarmVersion	OBJECT-TYPE
+SYNTAX DisplayString (SIZE (10))
+MAX-ACCESS read-only
+STATUS current
+DESCRIPTION
+"Contains the version of the alarm server that is running on the system."   
+ ::= { prostreamAlarmObjects 1}
+
+prostreamLastAlarmID	OBJECT-TYPE
+SYNTAX INTEGER
+MAX-ACCESS read-only
+STATUS current
+DESCRIPTION
+"The ID of the most recent alarm, that has been logged with the agent."   
+ ::= { prostreamAlarmObjects 2}   
+ 
+prostreamLastAlarmTime	OBJECT-TYPE
+SYNTAX DisplayString (SIZE (24))
+MAX-ACCESS read-only
+STATUS current
+DESCRIPTION
+"Assertion time of the last alarm"   
+ ::= { prostreamAlarmObjects 3}
+
+
+prostreamAlarmTables	OBJECT IDENTIFIER  ::= { prostreamAlarms 2 }  
+
+--Alarm Client Table
+
+prostreamAlarmClientTable	OBJECT-TYPE
+SYNTAX SEQUENCE OF ProstreamAlarmClientEntry
+MAX-ACCESS not-accessible
+STATUS current
+DESCRIPTION
+"Contains the SNMP clients data."
+::= { prostreamAlarmTables 1}
+
+prostreamAlarmClientEntry	OBJECT-TYPE
+SYNTAX  ProstreamAlarmClientEntry
+MAX-ACCESS not-accessible
+STATUS current
+DESCRIPTION 
+"Each row of client IP address and their properties."
+INDEX {prostreamAlarmClientIndex}
+::= { prostreamAlarmClientTable 1}
+
+ProstreamAlarmClientEntry ::=
+ SEQUENCE
+   {
+    prostreamAlarmClientIndex		    INTEGER,
+	prostreamAlarmClientIpAddr		    IpAddress,
+	prostreamClientTrapReplayMode 	    INTEGER,
+	prostreamAlarmClientStatus	    	INTEGER   
+   }			
+
+prostreamAlarmClientIndex OBJECT-TYPE
+SYNTAX INTEGER
+MAX-ACCESS read-only
+STATUS current
+DESCRIPTION
+"Identifier of Alarm Client for this row."
+::= { prostreamAlarmClientEntry 1 }
+
+prostreamAlarmClientIpAddr OBJECT-TYPE
+SYNTAX IpAddress
+MAX-ACCESS read-write
+STATUS current
+DESCRIPTION
+"IpAddress of Alarm Client for this row."
+::= { prostreamAlarmClientEntry 2 }
+    
+prostreamClientTrapReplayMode	OBJECT-TYPE
+        SYNTAX	INTEGER {
+        noReplay (0),	-- don't replay alarms
+        replayCurrent	(1)	-- replay alarms, reset
+                            -- to noReplay when complete
+        }
+        MAX-ACCESS	read-write
+        STATUS	current
+        DESCRIPTION
+            "Trigger alarm replay mode.  Once alarms are replayed, the
+            variable is reset to noReplay."
+        ::= { prostreamAlarmClientEntry 3 } 
+        
+        
+prostreamAlarmClientStatus	OBJECT-TYPE
+        SYNTAX	INTEGER {
+            lock    (1), 	-- lock the row
+            unlock  (2),-- unlock the row
+            delete  (3)	-- delete the row
+            }
+        MAX-ACCESS	read-write
+        STATUS	current
+        DESCRIPTION
+            "Used to add, delete, or edit rows.  When locked, changes
+            are allowed, when unlocked, they are applied."
+        ::= { prostreamAlarmClientEntry 4 }
+
+ 
+        
+prostreamAlarmTraps	OBJECT IDENTIFIER ::= { prostreamAlarms 3 }
+
+prostreamTrapFields OBJECT IDENTIFIER ::= { prostreamAlarmTraps 1}
+   
+trapAlarmID OBJECT-TYPE
+
+	SYNTAX 	INTEGER 		
+
+	MAX-ACCESS read-only
+
+	STATUS current
+
+	DESCRIPTION	 
+
+	"Alarm ID"
+
+	::= {prostreamTrapFields 1}
+
+
+
+trapPhysicalIndex OBJECT-TYPE
+
+	SYNTAX 	INTEGER 		
+    
+	MAX-ACCESS read-only   
+	
+	STATUS current	
+
+	DESCRIPTION	 
+
+	"The physical index of object that generated the alarm"
+
+	::= {prostreamTrapFields 2}
+
+
+
+trapSeverity OBJECT-TYPE
+
+	SYNTAX HAlarmSeverityType
+   
+   	MAX-ACCESS read-only 
+   	
+   	STATUS current
+
+	DESCRIPTION	 
+                          
+	"The severity of the alarm :
+			
+			inform(1),
+			notice(2),
+			warning(3),
+			error(4),
+			critical(5),
+			alert(6),
+			emergency(7) "
+
+	::= {prostreamTrapFields 3}
+
+
+
+trapInfoString OBJECT-TYPE
+
+	SYNTAX DisplayString (SIZE (1..255))
+   
+	MAX-ACCESS read-only   
+	
+	STATUS current
+	
+    DESCRIPTION	 
+
+	"Specific information regarding the alarm"
+
+	::= {prostreamTrapFields 4}    
+	
+trapAssertTime OBJECT-TYPE
+
+	SYNTAX DisplayString (SIZE (24))
+    
+    MAX-ACCESS read-only  
+    
+    STATUS current
+
+	DESCRIPTION	 
+
+	"Time of alarm assertion"
+
+	::= {prostreamTrapFields 5}   
+	
+trapAlarmState OBJECT-TYPE
+	SYNTAX HAlarmStatusType
+    
+	MAX-ACCESS read-only  
+	
+	STATUS current
+
+	DESCRIPTION	 
+
+	"State of the asserted alarm : on(1) off(2) "
+
+	::= {prostreamTrapFields 6}  
+
+hPlatform	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 2 }
+hCPCCardHwFailure TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"CPC Card Hw Failure"
+	::= 6
+
+hCPCCardTempSenseExceedLimits TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"CPC Card Temp. Sense Exceed Limits"
+	::= 4
+
+hCPCCardVoltageError TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"CPC Card Voltage Error"
+	::= 5
+
+hMasterOFFState TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Master OFF state"
+	::= 13
+
+hSlaveONState TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Slave ON state"
+	::= 15
+
+hNTPConnectionFailure TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"NTP Connection Failure"
+	::= 11
+
+hFrontPanelNotPresent TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Front Panel Not Present"
+	::= 16
+
+hFailureGeneratingCW TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Failure generating CW"
+	::= 17
+
+hMoreThanOneNMXConnectedToTheDevice TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"More Than One NMX Connected To The Device"
+	::= 18
+
+hGotNewConfiguration TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Got New Configuration"
+	::= 19
+
+hPlatformInitializing TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Platform Initializing"
+	::= 23
+
+hAutoNegotiationFailedManagementNetwork TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Auto-negotiation failed: management network"
+	::= 24
+
+hAutoNegotiationFailedCASNetwork TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Auto-negotiation failed: CAS network"
+	::= 25
+
+hCouldNotReserveMaxSpliceEngines TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Could not reserve max Splice engines"
+	::= 26
+
+hResetRequiredAfterSuccessfulDL TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Reset required after successful DL"
+	::= 31
+
+hBackgroundDownloadInProgress TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Background Download in progress"
+	::= 32
+
+hBackgroundDownloadInProgressRetrying TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Background Download in progress - retrying"
+	::= 33
+
+hBackgroundDownloadFailedTFTPError TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Background Download Failed: TFTP error"
+	::= 34
+
+hBackgroundDownloadFailedDiskFull TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Background Download Failed: Disk Full"
+	::= 35
+
+hBackgroundDownloadFailedWithAnError TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Background Download Failed with an error"
+	::= 36
+
+hBackgroundDownloadWasCancelled TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Background Download was cancelled"
+	::= 37
+
+hReservedBRInSafeMode TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Reserved BR in safe mode"
+	::= 38
+
+hEDUNotSupportedInThisHWModel TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"EDU not supported in this HW model"
+	::= 39
+
+hNoControlChannelConfiguredForEDU TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"No control channel configured for EDU"
+	::= 40
+
+hEDUMandatoryGBEPortIsNotActive TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"EDU - mandatory GBE port is not active"
+	::= 41
+
+hFailedToConnectToVCASServer TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Failed to connect to VCAS Server"
+	::= 42
+
+hNoTDTRecievedForMoreThan5Seconds TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"No TDT recieved for more than 5 seconds"
+	::= 43
+
+hNoCATOnControlChannelMoreThan5Sec TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"No CAT on control channel more than 5 sec"
+	::= 44
+
+hEduDoesnTExistsInTheRecievedCAT TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Edu doesn't exists in the recieved CAT"
+	::= 46
+
+hRCCMissingForMoreThan5Sec TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"RCC missing for more than 5 sec"
+	::= 47
+
+hTranscodingEnginesReAllocationRequired TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Transcoding Engines Re-Allocation Required"
+	::= 45
+
+hPIPConfiguredButPIPModeIsDisabled TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"PIP Configured But PIP Mode Is Disabled"
+	::= 48
+
+hSWAssemblingWaitingForSWMetadata TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"SW assembling - waiting for SW Metadata"
+	::= 50
+
+hSWAssemblingInProccess TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"SW assembling - in proccess"
+	::= 49
+
+hSWAssemblingRetrying TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"SW assembling - retrying"
+	::= 51
+
+hIllegalFWOn256MDeviceSelectLegalFW TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Illegal FW on 256M device. Select legal FW"
+	::= 52
+
+hLicenseGracePeriodEnabled TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"License Grace Period Enabled"
+	::= 70
+
+hLicenseGracePeriodHasExpired TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"License Grace Period Has Expired"
+	::= 71
+
+hLicenseClockWindbackDetected TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"License Clock Windback Detected"
+	::= 72
+
+hLicenseSystemGeneralFailure TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"License System General Failure"
+	::= 73
+
+hMissingMultiscreenLicenses TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Missing multiscreen licenses"
+	::= 74
+
+hMissingRedundancyLicense TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Missing redundancy license"
+	::= 75
+
+hRedundancyNoAvailableBackup TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Redundancy No Available Backup"
+	::= 80
+
+hRedundancyBackupDeviceActive TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Redundancy Backup Device Active"
+	::= 81
+
+hRedundancyPrimaryDeviceInactive TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Redundancy Primary Device Inactive"
+	::= 82
+
+hRedundancyGroupModeMismatch TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Redundancy Group Mode Mismatch"
+	::= 83
+
+hRedundancyDuplicateSGID TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Redundancy Duplicate SGID"
+	::= 84
+
+hRedundancyMissingHHPMessages TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Redundancy Missing HHP messages"
+	::= 85
+
+hRedundancyNoAvailablePrimary TRAP-TYPE
+	ENTERPRISE hPlatform
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Redundancy No Available Primary"
+	::= 86
+
+hEas	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 3 }
+hARealEASMessageReceived TRAP-TYPE
+	ENTERPRISE hEas
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"A real EAS message received"
+	::= 11
+
+hATestEASMessageReceived TRAP-TYPE
+	ENTERPRISE hEas
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"A test EAS message received"
+	::= 12
+
+hAnEASMessageWasSentManually TRAP-TYPE
+	ENTERPRISE hEas
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"An EAS message was sent Manually"
+	::= 13
+
+hAnEASMessageWasSentAutomatically TRAP-TYPE
+	ENTERPRISE hEas
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"An EAS message was sent Automatically"
+	::= 14
+
+hEASIRDCableFault TRAP-TYPE
+	ENTERPRISE hEas
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"EAS IRD cable fault"
+	::= 15
+
+hNoEASKeepAliveSignalReceived TRAP-TYPE
+	ENTERPRISE hEas
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"No EAS keep alive signal received"
+	::= 16
+
+hEASReceiverSocketFail TRAP-TYPE
+	ENTERPRISE hEas
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"EAS receiver socket fail"
+	::= 17
+
+hPsig	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 4 }
+hPSIGMUXNotSupportedInThisHWModel TRAP-TYPE
+	ENTERPRISE hPsig
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"PSIG-MUX not supported in this HW model"
+	::= 1
+
+hCwsHandler	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 5 }
+hNoCWSIsActive TRAP-TYPE
+	ENTERPRISE hCwsHandler
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"No CWS is Active"
+	::= 11
+
+hCwsHandlerSon	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 6 }
+hCWSFailed TRAP-TYPE
+	ENTERPRISE hCwsHandlerSon
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"CWS Failed"
+	::= 11
+
+hScs	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 7 }
+hSCSECMGConnectionFailure TRAP-TYPE
+	ENTERPRISE hScs
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"SCS ECMG Connection Failure"
+	::= 15
+
+hEISNotConnected TRAP-TYPE
+	ENTERPRISE hScs
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"EIS Not Connected"
+	::= 11
+
+hECMIsMissingInConfiguration TRAP-TYPE
+	ENTERPRISE hScs
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ECM is Missing in Configuration"
+	::= 12
+
+hPIDToScrambleIsMissingInConfig TRAP-TYPE
+	ENTERPRISE hScs
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"PID to Scramble is Missing in Config."
+	::= 13
+
+hSCSECMGCommunicationProblem TRAP-TYPE
+	ENTERPRISE hScs
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"SCS ECMG Communication Problem"
+	::= 16
+
+hSCSCPLessThanDelayStart TRAP-TYPE
+	ENTERPRISE hScs
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"SCS CP less than Delay Start"
+	::= 17
+
+hBackupIsNotConnected TRAP-TYPE
+	ENTERPRISE hScs
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Backup is not connected"
+	::= 18
+
+hSlot	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 9 }
+hECMStreamError TRAP-TYPE
+	ENTERPRISE hSlot
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ECM Stream Error"
+	::= 11
+
+hECMSpoolingError TRAP-TYPE
+	ENTERPRISE hSlot
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ECM Spooling Error"
+	::= 12
+
+hSlot	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 9 }
+hCardMissing TRAP-TYPE
+	ENTERPRISE hSlot
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Card Missing"
+	::= 11
+
+hCardMismatch TRAP-TYPE
+	ENTERPRISE hSlot
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Card Mismatch"
+	::= 12
+
+hEmmPidAlloc	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 10 }
+hEMMPIDMissing TRAP-TYPE
+	ENTERPRISE hEmmPidAlloc
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"EMM PID Missing"
+	::= 11
+
+hEMMBitrateExceeded TRAP-TYPE
+	ENTERPRISE hEmmPidAlloc
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"EMM bitrate exceeded"
+	::= 12
+
+hAsiCard	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 11 }
+hASICardInitializing TRAP-TYPE
+	ENTERPRISE hAsiCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ASI Card Initializing"
+	::= 7
+
+hASICardHWFailure TRAP-TYPE
+	ENTERPRISE hAsiCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ASI Card HW Failure"
+	::= 6
+
+hASICardSensedTempExceedsLimit TRAP-TYPE
+	ENTERPRISE hAsiCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ASI Card Sensed Temp. Exceeds Limit"
+	::= 4
+
+hASICardVoltageError TRAP-TYPE
+	ENTERPRISE hAsiCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ASI Card Voltage Error"
+	::= 5
+
+hMeteorCard	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 12 }
+h8VSBCardInitializing TRAP-TYPE
+	ENTERPRISE hMeteorCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"8VSB Card Initializing"
+	::= 7
+
+h8VSBCardHWFailure TRAP-TYPE
+	ENTERPRISE hMeteorCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"8VSB Card HW Failure"
+	::= 6
+
+h8VSBCardSensedTempExceedsLimit TRAP-TYPE
+	ENTERPRISE hMeteorCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"8VSB Card Sensed Temp. Exceeds Limit"
+	::= 4
+
+h8VSBCardVoltageError TRAP-TYPE
+	ENTERPRISE hMeteorCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"8VSB Card Voltage Error"
+	::= 5
+
+hGbeProCard	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 13 }
+hGbECardInitializing TRAP-TYPE
+	ENTERPRISE hGbeProCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Card Initializing"
+	::= 7
+
+hGbECardHWFailure TRAP-TYPE
+	ENTERPRISE hGbeProCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Card HW Failure"
+	::= 6
+
+hGbECardSensedTempExceedsLimit TRAP-TYPE
+	ENTERPRISE hGbeProCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Card Sensed Temp. Exceeds Limit"
+	::= 4
+
+hGbECardVoltageError TRAP-TYPE
+	ENTERPRISE hGbeProCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Card Voltage Error"
+	::= 5
+
+hGbEOutputMulticastBufferOverflow TRAP-TYPE
+	ENTERPRISE hGbeProCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Output Multicast Buffer Overflow"
+	::= 11
+
+hGbEInputDescramblingBitrateExceeded TRAP-TYPE
+	ENTERPRISE hGbeProCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Descrambling Bitrate Exceeded"
+	::= 13
+
+hGbECardInputDataLoss TRAP-TYPE
+	ENTERPRISE hGbeProCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Card Input Data Loss"
+	::= 8
+
+hPacerClockError TRAP-TYPE
+	ENTERPRISE hGbeProCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Pacer Clock Error"
+	::= 12
+
+hGbEFlashUpgradeInProcess TRAP-TYPE
+	ENTERPRISE hGbeProCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE flash upgrade in process"
+	::= 14
+
+hJunoCard	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 14 }
+hJunoCardInitializing TRAP-TYPE
+	ENTERPRISE hJunoCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Juno Card Initializing"
+	::= 7
+
+hJunoCardHWFailure TRAP-TYPE
+	ENTERPRISE hJunoCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Juno Card HW Failure"
+	::= 6
+
+hJunoCardSensedTempExceedsLimit TRAP-TYPE
+	ENTERPRISE hJunoCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Juno Card Sensed Temp. Exceeds Limit"
+	::= 4
+
+hJunoCardVoltageError TRAP-TYPE
+	ENTERPRISE hJunoCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Juno Card Voltage Error"
+	::= 5
+
+hJunoCardInputDataLoss TRAP-TYPE
+	ENTERPRISE hJunoCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Juno Card Input Data Loss"
+	::= 8
+
+hGbEFlashUpgradeInProcess TRAP-TYPE
+	ENTERPRISE hJunoCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE flash upgrade in process"
+	::= 14
+
+hJunoProtobufServerIsNotConnected TRAP-TYPE
+	ENTERPRISE hJunoCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Juno protobuf server is not connected"
+	::= 21
+
+hAceCard	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 15 }
+hAceCardInitializing TRAP-TYPE
+	ENTERPRISE hAceCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Ace Card Initializing"
+	::= 7
+
+hAceCardFailure TRAP-TYPE
+	ENTERPRISE hAceCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Ace Card Failure"
+	::= 6
+
+hAceCardNotSupportedInTheHWModel TRAP-TYPE
+	ENTERPRISE hAceCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Ace Card not supported in the HW model"
+	::= 21
+
+hAceCardTemperatureSenseExceedLimits TRAP-TYPE
+	ENTERPRISE hAceCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Ace Card Temperature Sense Exceed Limits"
+	::= 4
+
+hAceCardVoltageError TRAP-TYPE
+	ENTERPRISE hAceCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Ace Card Voltage Error"
+	::= 5
+
+hAceCardBufferOverflow TRAP-TYPE
+	ENTERPRISE hAceCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Ace Card Buffer Overflow"
+	::= 12
+
+hMetisCard	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 16 }
+hReEncCardInitializing TRAP-TYPE
+	ENTERPRISE hMetisCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ReEnc Card Initializing"
+	::= 7
+
+hReEncCardFailure TRAP-TYPE
+	ENTERPRISE hMetisCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ReEnc Card Failure"
+	::= 6
+
+hReEncCardTempSenseExceedLimits TRAP-TYPE
+	ENTERPRISE hMetisCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ReEnc Card Temp. Sense Exceed Limits"
+	::= 4
+
+hReEncCardVoltageError TRAP-TYPE
+	ENTERPRISE hMetisCard
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ReEnc Card Voltage Error"
+	::= 5
+
+hAsipPort	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 17 }
+hASIInputSignalLoss TRAP-TYPE
+	ENTERPRISE hAsipPort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ASI Input Signal Loss"
+	::= 11
+
+hASIInputSyncLoss TRAP-TYPE
+	ENTERPRISE hAsipPort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ASI Input Sync Loss"
+	::= 12
+
+hASIOutputBitrateUnsynchronized TRAP-TYPE
+	ENTERPRISE hAsipPort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ASI Output Bitrate Unsynchronized"
+	::= 15
+
+hE5	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 18 }
+hMTSFPGASignalLossFromSBP TRAP-TYPE
+	ENTERPRISE hE5
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"MTS FPGA Signal Loss (from SBP)"
+	::= 11
+
+hMTSFPGASyncLossFromSBP TRAP-TYPE
+	ENTERPRISE hE5
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"MTS FPGA Sync Loss (from SBP)"
+	::= 12
+
+hMTSFPGAOutputOverflowToBIO TRAP-TYPE
+	ENTERPRISE hE5
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"MTS FPGA Output overflow (to BIO)"
+	::= 16
+
+hA6	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 19 }
+hNoCommWithTransEngine TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"No Comm with TransEngine"
+	::= 10
+
+hTransEngineFPGASignalLoss TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TransEngine FPGA Signal Loss"
+	::= 11
+
+hTransEngineFPGASyncLoss TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TransEngine FPGA Sync Loss "
+	::= 12
+
+hTransEngineFPGAOutputOverflow TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TransEngine FPGA Output Overflow"
+	::= 16
+
+hFPGAGPIOSignalTimeOut TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"FPGA GPIO signal time out"
+	::= 19
+
+hLossOfInputTransportStreamNoNulls TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Loss of Input Transport Stream (no nulls)"
+	::= 20
+
+hTransEngineApplicationErrorNoOutput TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TransEngine Application Error (no output)"
+	::= 21
+
+hHostTransEngineSyncErrorTimeChange TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Host-TransEngine Sync Error (time change)"
+	::= 23
+
+hTSRXOverflowError TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TS RX Overflow Error"
+	::= 24
+
+hTSTXUnderflowError TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TS TX Underflow Error"
+	::= 25
+
+hCriticalErrorRequestForReset TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Critical Error- request for reset"
+	::= 26
+
+hAudioDSPCommunicationFailure TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio DSP - Communication Failure"
+	::= 27
+
+hAudioDSPCoreFailure TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio DSP - Core Failure"
+	::= 28
+
+hAudioDSPSystemFailure TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio DSP - System Failure"
+	::= 29
+
+hAudioDSPNotEnoughResources TRAP-TYPE
+	ENTERPRISE hA6
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio DSP - Not Enough Resources"
+	::= 30
+
+hGbePort	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 20 }
+hGbEPortLinkDownCableDisconnect TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Port Link Down-Cable Disconnect"
+	::= 11
+
+hGbEPortSFPMissing TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Port SFP Missing"
+	::= 12
+
+hGbEOutputMPEGBufferOverflow TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Output MPEG Buffer Overflow"
+	::= 15
+
+hGbEInputNonMPEGBufferOverflow TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Non MPEG Buffer Overflow"
+	::= 20
+
+hGbEInputInterPacketGapTooSmall TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Inter Packet Gap Too Small"
+	::= 21
+
+hGbEInputInvalidIPUDPPacketLength TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Invalid IP/UDP Packet Length"
+	::= 22
+
+hGbEInputError TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Error"
+	::= 23
+
+hGbEAutoNegotiationFailed TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Auto-Negotiation Failed"
+	::= 17
+
+hGbEInputIPPacketMissing TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input IP Packet Missing"
+	::= 24
+
+hGbEInputIPPacketCRCError TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input IP Packet CRC Error"
+	::= 16
+
+hGbESlaveChannelActivated TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Slave Channel Activated"
+	::= 25
+
+hGbEPortFailed TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Port Failed"
+	::= 26
+
+hGbePortIPInterfaceMASK31Error TRAP-TYPE
+	ENTERPRISE hGbePort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Gbe Port IP Interface MASK 31 Error"
+	::= 27
+
+hAceDsp	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 21 }
+hNoCommWithTransEngine TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"No Comm with TransEngine"
+	::= 10
+
+hTransEngineFPGASignalLoss TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TransEngine FPGA Signal Loss"
+	::= 11
+
+hTransEngineFPGASyncLoss TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TransEngine FPGA Sync Loss "
+	::= 12
+
+hTransEngineFPGAOutputOverflow TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TransEngine FPGA Output Overflow"
+	::= 16
+
+hFPGAGPIOSignalTimeOut TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"FPGA GPIO signal time out"
+	::= 19
+
+hLossOfInputTransportStreamNoNulls TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Loss of Input Transport Stream (no nulls)"
+	::= 20
+
+hTransEngineApplicationErrorNoOutput TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TransEngine Application Error (no output)"
+	::= 21
+
+hHostTransEngineSyncErrorTimeChange TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Host-TransEngine Sync Error (time change)"
+	::= 23
+
+hTSRXOverflowError TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TS RX Overflow Error"
+	::= 24
+
+hTSTXUnderflowError TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TS TX Underflow Error"
+	::= 25
+
+hCriticalErrorRequestForReset TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Critical Error- request for reset"
+	::= 26
+
+hAudioDSPCommunicationFailure TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio DSP - Communication Failure"
+	::= 27
+
+hAudioDSPCoreFailure TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio DSP - Core Failure"
+	::= 28
+
+hAudioDSPSystemFailure TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio DSP - System Failure"
+	::= 29
+
+hAudioDSPNotEnoughResources TRAP-TYPE
+	ENTERPRISE hAceDsp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio DSP - Not Enough Resources"
+	::= 30
+
+hAcePixmix	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 22 }
+hNoCommWithTransEngine TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"No Comm with TransEngine"
+	::= 10
+
+hTransEngineFPGASignalLoss TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TransEngine FPGA Signal Loss"
+	::= 11
+
+hTransEngineFPGASyncLoss TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TransEngine FPGA Sync Loss "
+	::= 12
+
+hTransEngineFPGAOutputOverflow TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TransEngine FPGA Output Overflow"
+	::= 16
+
+hFPGAGPIOSignalTimeOut TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"FPGA GPIO signal time out"
+	::= 19
+
+hLossOfInputTransportStreamNoNulls TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Loss of Input Transport Stream (no nulls)"
+	::= 20
+
+hTransEngineApplicationErrorNoOutput TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TransEngine Application Error (no output)"
+	::= 21
+
+hHostTransEngineSyncErrorTimeChange TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Host-TransEngine Sync Error (time change)"
+	::= 23
+
+hTSRXOverflowError TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TS RX Overflow Error"
+	::= 24
+
+hTSTXUnderflowError TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TS TX Underflow Error"
+	::= 25
+
+hCriticalErrorRequestForReset TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Critical Error- request for reset"
+	::= 26
+
+hAudioDSPCommunicationFailure TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio DSP - Communication Failure"
+	::= 27
+
+hAudioDSPCoreFailure TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio DSP - Core Failure"
+	::= 28
+
+hAudioDSPSystemFailure TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio DSP - System Failure"
+	::= 29
+
+hAudioDSPNotEnoughResources TRAP-TYPE
+	ENTERPRISE hAcePixmix
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio DSP - Not Enough Resources"
+	::= 30
+
+hMeteorPort	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 23 }
+h8VSBPortNoChannelSelected TRAP-TYPE
+	ENTERPRISE hMeteorPort
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"8VSB Port No Channel selected"
+	::= 16
+
+hAsiInAp	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 24 }
+hPSIPTablesMissing TRAP-TYPE
+	ENTERPRISE hAsiInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"PSIP Tables Missing"
+	::= 15
+
+hAsiOutAp	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 25 }
+hASIOutputUnderflow TRAP-TYPE
+	ENTERPRISE hAsiOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ASI Output Underflow"
+	::= 14
+
+hASIOutputOverflowLevelHigh TRAP-TYPE
+	ENTERPRISE hAsiOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ASI Output Overflow Level = High"
+	::= 16
+
+hASIOutputOverflowLevelNormal TRAP-TYPE
+	ENTERPRISE hAsiOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ASI Output Overflow Level = Normal"
+	::= 17
+
+hASIOutputOverflowLevelMedium TRAP-TYPE
+	ENTERPRISE hAsiOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ASI Output Overflow Level=Medium"
+	::= 18
+
+hASIOutputOverflowLevelLow TRAP-TYPE
+	ENTERPRISE hAsiOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ASI Output Overflow Level=Low"
+	::= 19
+
+hInvalidCASMode TRAP-TYPE
+	ENTERPRISE hAsiOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Invalid CAS mode"
+	::= 20
+
+hDVBRegenNotSupportedInThisHWModel TRAP-TYPE
+	ENTERPRISE hAsiOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"DVB Regen. not supported in this HW model"
+	::= 11
+
+hDSRInsertedBitrateTooHigh TRAP-TYPE
+	ENTERPRISE hAsiOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"DSR Inserted Bitrate Too High"
+	::= 21
+
+hGbeInAp	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 26 }
+hPSIPTablesMissing TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"PSIP Tables Missing"
+	::= 15
+
+hGbEInputPrimarySocketNotActive TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Primary Socket Not Active"
+	::= 42
+
+hGbEInputBackupSocketNotActive TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Backup Socket Not Active"
+	::= 41
+
+hGbEInputSocketBufferOverflow TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Socket Buffer Overflow"
+	::= 21
+
+hInvalidSourceClockFrequency TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Invalid Source Clock Frequency"
+	::= 22
+
+hGbEInputSocketLostPCR TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Socket Lost PCR"
+	::= 23
+
+hGbEInputSocketErrorPCR TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Socket Error PCR"
+	::= 24
+
+hGbEInputSocketCBRRateChanged TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Socket CBR Rate Changed"
+	::= 25
+
+hGbEInputSocketMaxJitterExceeded TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Socket Max. Jitter Exceeded"
+	::= 26
+
+hGbEInputSocketTimestampError TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Socket Timestamp Error"
+	::= 27
+
+hFailedToReceiveCWForTheService TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Failed to Receive CW for the Service"
+	::= 31
+
+hInvalidResponseFromCWS TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Invalid Response from CWS"
+	::= 32
+
+hMissingECM TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Missing ECM"
+	::= 33
+
+hMissingCAInformation TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Missing CA Information"
+	::= 34
+
+hUndefinedScramblingAlgorithm TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Undefined Scrambling Algorithm"
+	::= 35
+
+hUnsupportedScramblingAlgorithm TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Unsupported Scrambling Algorithm"
+	::= 37
+
+hEncoderSClockNotSyncedWithMux TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Encoder's Clock Not Synced with Mux"
+	::= 38
+
+hGbEBackupSocketActivated TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Backup Socket Activated"
+	::= 39
+
+hQueueDepthThresholdPassed TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Queue Depth Threshold Passed"
+	::= 43
+
+hGbEInputPrimaryPIDUnderflow TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Primary - PID Underflow"
+	::= 44
+
+hGbEInputBackupPIDUnderflow TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Backup - PID Underflow"
+	::= 45
+
+hDiviTrackUpstreamProblem TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"DiviTrack Upstream Problem"
+	::= 47
+
+hDiviTrackDownstreamProblem TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"DiviTrack Downstream Problem"
+	::= 46
+
+hMainControlChannelNotActive TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Main Control channel not active"
+	::= 48
+
+hProtectedControlChannelNotActive TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Protected Control channel not active"
+	::= 49
+
+hProtectedControlChannelIsActivated TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Protected Control channel is activated"
+	::= 50
+
+hGbEInputPrimarySocketPATMissing TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Primary Socket-PAT Missing"
+	::= 52
+
+hGbEInputBackupSocketPATMissing TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Backup Socket-PAT Missing"
+	::= 53
+
+hGbEInputPrimarySocketPMTMissing TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Primary Socket-PMT Missing"
+	::= 54
+
+hGbEInputBackupSocketPMTMissing TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Backup Socket-PMT Missing"
+	::= 55
+
+hGbEInPrimaryDetectedScrambledPID TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE In Primary Detected Scrambled PID"
+	::= 58
+
+hGbEInBackupDetectedScrambledPID TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE In Backup Detected Scrambled PID"
+	::= 59
+
+hGbEInputPrimaryDetectedCCError TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Primary Detected CC Error"
+	::= 56
+
+hGbEInputBackupDetectedCCError TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Input Backup Detected CC Error"
+	::= 57
+
+hGbESocketFailed TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"GbE Socket Failed"
+	::= 11
+
+hControlChannelFailed TRAP-TYPE
+	ENTERPRISE hGbeInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Control channel Failed"
+	::= 51
+
+hGbeOutAp	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 27 }
+hGbeOutputSocketNotTransmitted TRAP-TYPE
+	ENTERPRISE hGbeOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Gbe Output Socket Not Transmitted"
+	::= 12
+
+hGbeOutputSocketUnreachableDest TRAP-TYPE
+	ENTERPRISE hGbeOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Gbe Output Socket - Unreachable Dest."
+	::= 13
+
+hGbeOutputBufferOverflowLevelHigh TRAP-TYPE
+	ENTERPRISE hGbeOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Gbe Output Buffer Overflow Level = High"
+	::= 16
+
+hGbeOutputBufferOverflowLevelNormal TRAP-TYPE
+	ENTERPRISE hGbeOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Gbe Output Buffer Overflow Level = Normal"
+	::= 17
+
+hGbeOutputBufferOverflowLevelMedium TRAP-TYPE
+	ENTERPRISE hGbeOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Gbe Output Buffer Overflow Level = Medium"
+	::= 18
+
+hGbeOutputBufferOverflowLevelLow TRAP-TYPE
+	ENTERPRISE hGbeOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Gbe Output Buffer Overflow Level = Low"
+	::= 19
+
+hInvalidCASMode TRAP-TYPE
+	ENTERPRISE hGbeOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Invalid CAS mode"
+	::= 20
+
+hDVBRegenUnsupportedByThisHWModel TRAP-TYPE
+	ENTERPRISE hGbeOutAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"DVB Regen. Unsupported by this HW Model"
+	::= 11
+
+hMeteorInAp	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 28 }
+h8VSBWeakSignalLossOfSync TRAP-TYPE
+	ENTERPRISE hMeteorInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"8VSB Weak Signal / Loss of Sync"
+	::= 21
+
+h8VSBPacketErrorRateThresholdExceeded TRAP-TYPE
+	ENTERPRISE hMeteorInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"8VSB Packet Error Rate threshold exceeded"
+	::= 22
+
+h8VSBSignalQualitySNRBelowThreshold TRAP-TYPE
+	ENTERPRISE hMeteorInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"8VSB Signal Quality (SNR) below threshold"
+	::= 23
+
+h8VSBTransportMissing TRAP-TYPE
+	ENTERPRISE hMeteorInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"8VSB Transport Missing"
+	::= 24
+
+h8VSBMERThresholdExceeded TRAP-TYPE
+	ENTERPRISE hMeteorInAp
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"8VSB MER threshold exceeded"
+	::= 25
+
+hServiceIn	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 29 }
+hMissingPMT TRAP-TYPE
+	ENTERPRISE hServiceIn
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Missing PMT           "
+	::= 12
+
+hMissingBackupPMT TRAP-TYPE
+	ENTERPRISE hServiceIn
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Missing Backup PMT    "
+	::= 13
+
+hCfgSrvIn	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 30 }
+hMissingCAInformation TRAP-TYPE
+	ENTERPRISE hCfgSrvIn
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Missing CA information"
+	::= 14
+
+hMissingECM TRAP-TYPE
+	ENTERPRISE hCfgSrvIn
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Missing ECM"
+	::= 33
+
+hFailedToReceiveCWForTheService TRAP-TYPE
+	ENTERPRISE hCfgSrvIn
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Failed to Receive CW for the Service"
+	::= 15
+
+hInvalidResponseFromVMClient TRAP-TYPE
+	ENTERPRISE hCfgSrvIn
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Invalid Response from VM Client"
+	::= 12
+
+hTsIn	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 31 }
+hTsInCCErrorDetected TRAP-TYPE
+	ENTERPRISE hTsIn
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TsIn CC Error Detected"
+	::= 9
+
+hTsInMPEGSyncLoss TRAP-TYPE
+	ENTERPRISE hTsIn
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TsIn MPEG Sync Loss"
+	::= 10
+
+hInvalidCASMode TRAP-TYPE
+	ENTERPRISE hTsIn
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Invalid CAS mode"
+	::= 20
+
+hStreamout	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 32 }
+hPIDMissing TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"PID Missing"
+	::= 11
+
+hUnsupportedChromaSamplingMode TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Unsupported Chroma Sampling Mode"
+	::= 13
+
+hLowDelayVideoStreamDetected TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Low-delay Video Stream Detected"
+	::= 14
+
+hHDStreamDetected TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"HD Stream Detected"
+	::= 15
+
+hUnsupportedFrameRate TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Unsupported Frame Rate"
+	::= 16
+
+hUnsupportedResolution TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Unsupported Resolution"
+	::= 17
+
+hEncryptedPID TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Encrypted PID"
+	::= 18
+
+hNoDTSPTSDetectedAtInput TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"No DTS/PTS Detected at Input"
+	::= 20
+
+hInvalidDTSAtInput TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Invalid DTS at Input"
+	::= 21
+
+hSequenceHeaderError TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Sequence Header Error"
+	::= 22
+
+hPictureHeaderError TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Picture Header Error"
+	::= 23
+
+hVideoMacroblockLevelError TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Video Macroblock Level Error"
+	::= 24
+
+hMPEG1StreamDetected TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"MPEG1 Stream Detected"
+	::= 25
+
+hProgressiveRefreshStreamDetected TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Progressive Refresh Stream Detected"
+	::= 26
+
+hFieldPicturesDetected TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Field Pictures Detected"
+	::= 27
+
+hUnexpectedFrameRateVideoStandard TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Unexpected Frame Rate (Video Standard)"
+	::= 28
+
+hUnableToDecodeInputStream TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Unable to Decode Input Stream"
+	::= 29
+
+hCorruptInputTS TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Corrupt Input TS"
+	::= 30
+
+hReferencePCRPIDIntervalError TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Reference PCR PID Interval Error"
+	::= 31
+
+hProcessingInputPIDMissing TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Processing Input PID Missing"
+	::= 40
+
+hWrongVideoStandardMPEG2H264 TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Wrong Video Standard (MPEG2/H264)"
+	::= 41
+
+hInputVerticalResolutionMismatch TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Input Vertical Resolution Mismatch"
+	::= 42
+
+hVerticalResolutionChangedOnInput TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Vertical Resolution Changed on Input"
+	::= 43
+
+hOutputVRESIsHigherThanInputVRES TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Output VRES is higher than Input VRES"
+	::= 48
+
+hInvalidPictureTypeNotIPOrB TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Invalid Picture Type (not I, P or B)"
+	::= 44
+
+hWrongVideoFormatSDHD TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Wrong Video Format (SD/HD)"
+	::= 46
+
+hInputComponentNotDetected TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Input component not detected"
+	::= 298
+
+hCouldNotAllocateTranscodingUnit TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Could Not Allocate Transcoding Unit"
+	::= 297
+
+hPIDXcodingFailure TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"PID Xcoding Failure"
+	::= 45
+
+hInputCodecNotSupported TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Input Codec Not Supported"
+	::= 32
+
+hOutputCodecNotSupported TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Output Codec Not Supported"
+	::= 33
+
+hSDTranscodingNotSupported TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"SD Transcoding Not Supported"
+	::= 34
+
+hFrameRateChanged TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Frame Rate Changed"
+	::= 47
+
+hPIDRecodingFailure TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"PID Recoding Failure"
+	::= 299
+
+hLicenseTranscodingMissing TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"License Transcoding Missing"
+	::= 500
+
+hLicensePIPMissing TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"License PIP Missing"
+	::= 501
+
+hLicenseAudioLevelMissing TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"License Audio Level Missing"
+	::= 502
+
+hAudioCanTDecodeCorruptedInput TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio - Can't Decode - Corrupted Input"
+	::= 300
+
+hAudioDecoderFailure TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio - Decoder Failure"
+	::= 301
+
+hAudioEncryptedPIDDetected TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio - Encrypted PID Detected"
+	::= 302
+
+hAudioNoInputUnableToSyncToInput TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio - No Input / Unable To Sync To Input"
+	::= 303
+
+hAudioNoPESDetected TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio - No PES Detected"
+	::= 304
+
+hAudioInputAudioModeHigherThanConfig TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio - Input Audio Mode Higher Than Config"
+	::= 305
+
+hAudioEncoderFailure TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio - Encoder Failure"
+	::= 320
+
+hAudioUnsupportedOutputBitrate TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio - Unsupported Output Bitrate"
+	::= 321
+
+hAudioUnsupportedOutputCodingMode TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio - Unsupported Output Coding Mode"
+	::= 322
+
+hAudioUnsupportedOutputSampleRate TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio - Unsupported Output Sample Rate"
+	::= 323
+
+hAudioCannotMeetPCRInsertionRate TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio - Cannot Meet PCR Insertion Rate"
+	::= 324
+
+hAudioEncoderDetectPTSGap TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Audio - Encoder Detect PTS Gap"
+	::= 325
+
+hTranscodingUnitGapDetected TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Transcoding Unit Gap Detected"
+	::= 401
+
+hTranscodingUnitVideoProcessingError TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Transcoding Unit Video Processing Error"
+	::= 402
+
+hTranscodingUnitGeneralError TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Transcoding Unit General Error"
+	::= 403
+
+hTranscodingUnitRateIsTooLow TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Transcoding Unit Rate is Too Low"
+	::= 404
+
+hTranscodingUnitRateIsTooHigh TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Transcoding Unit Rate is Too High"
+	::= 405
+
+hTranscodingUnitRateIsMissing TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Transcoding Unit Rate is Missing"
+	::= 406
+
+hTranscodingUnitComplexityIsMissing TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Transcoding Unit Complexity is Missing"
+	::= 407
+
+hInputPCRIntervalError TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Input PCR Interval Error"
+	::= 408
+
+hIFrameDropped TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"I-Frame Dropped"
+	::= 409
+
+hCorruptedInputPCR TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Corrupted Input PCR"
+	::= 410
+
+hTranscodingUnitFailure TRAP-TYPE
+	ENTERPRISE hStreamout
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Transcoding Unit Failure"
+	::= 400
+
+hTableStream	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 33 }
+hTableStreamOutFileGeneralError TRAP-TYPE
+	ENTERPRISE hTableStream
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"TableStreamOut File General Error"
+	::= 11
+
+hServiceOut	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 34 }
+hBackupService1IsActivated TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Backup Service1 Is Activated"
+	::= 14
+
+hBackupService2IsActivated TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Backup Service2 Is Activated"
+	::= 15
+
+hBackupService3IsActivated TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Backup Service3 Is Activated"
+	::= 16
+
+hServiceFailure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Service Failure"
+	::= 17
+
+hRecodingUnitFailure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Recoding Unit Failure"
+	::= 18
+
+hInputPCRIntervalError TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Input PCR Interval Error"
+	::= 19
+
+hCorruptedInputPCR TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Corrupted Input PCR"
+	::= 20
+
+hPCROnUnsupportedComponent TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"PCR On Unsupported Component"
+	::= 21
+
+hTooManyES TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Too Many ES"
+	::= 22
+
+hCouldNotAllocateRecodingUnit TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Could Not Allocate Recoding Unit"
+	::= 23
+
+hExcessiveNonVideoRate TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Excessive Non-Video Rate"
+	::= 24
+
+hIFrameDropped TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"I-Frame Dropped"
+	::= 25
+
+hReEncodedServiceRequiredVideoES TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ReEncoded Service Required Video ES"
+	::= 26
+
+hReEncodedServiceRateTooLow TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ReEncoded Service Rate Too Low"
+	::= 27
+
+hEASIsActivated TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"EAS is Activated"
+	::= 28
+
+hEASInputServiceMissing TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"EAS Input Service Missing"
+	::= 29
+
+hPassThroughServiceExceededMaxRate TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Pass-Through Service Exceeded Max Rate"
+	::= 30
+
+hSlateServiceIsActivated TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Slate Service is Activated"
+	::= 31
+
+hSlateServiceFailure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Slate Service Failure"
+	::= 32
+
+hPrimaryServiceFailure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Primary Service Failure"
+	::= 33
+
+hBackupService1Failure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Backup Service1 Failure"
+	::= 34
+
+hBackupService2Failure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Backup Service2 Failure"
+	::= 35
+
+hBackupService3Failure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Backup Service3 Failure"
+	::= 36
+
+hServiceNameSCTE30Error TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Service Name SCTE30 Error"
+	::= 38
+
+hExceededSpliceableESsCapacity TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Exceeded Spliceable ESs Capacity"
+	::= 39
+
+hInputPMTMissing TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Input PMT Missing"
+	::= 40
+
+hInputVCTMissing TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Input VCT Missing"
+	::= 41
+
+hNoSCTE30Connection TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"No SCTE30 Connection"
+	::= 42
+
+hInsertionChannelIsMissing TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Insertion channel is missing"
+	::= 43
+
+hAlternative1IsActivated TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative  1 Is Activated"
+	::= 55
+
+hAlternative2IsActivated TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative  2 Is Activated"
+	::= 56
+
+hAlternative3IsActivated TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative  3 Is Activated"
+	::= 57
+
+hAlternative4IsActivated TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative  4 Is Activated"
+	::= 58
+
+hAlternative5IsActivated TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative  5 Is Activated"
+	::= 59
+
+hAlternative1Failure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative  1 Failure"
+	::= 60
+
+hAlternative2Failure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative  2 Failure"
+	::= 61
+
+hAlternative3Failure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative  3 Failure"
+	::= 62
+
+hAlternative4Failure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative  4 Failure"
+	::= 63
+
+hAlternative5Failure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative  5 Failure"
+	::= 64
+
+hTryToSwitchToIllegalAlternative TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Try to switch to illegal Alternative"
+	::= 65
+
+hServiceSubstitutionFailure TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Service substitution failure"
+	::= 66
+
+hPrimaryBDSSocketMissing TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Primary BDS Socket Missing"
+	::= 70
+
+hBackupBDSSocketMissing TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Backup BDS Socket Missing"
+	::= 71
+
+hBDSSocketFailed TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"BDS Socket Failed"
+	::= 72
+
+hPrimaryBDSSetupFailed TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Primary BDS Setup Failed"
+	::= 73
+
+hBackupBDSSetupFailed TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Backup BDS Setup Failed"
+	::= 74
+
+hBackupBDSSocketActivated TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Backup BDS Socket Activated"
+	::= 75
+
+hOffAirBDSIsActivated TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"OffAir BDS is activated"
+	::= 76
+
+hPrimaryServiceMissSomeIdentDescriptors TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Primary Service miss some Ident descriptors"
+	::= 85
+
+hAlternative1MissSomeIdentDescriptors TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative 1 miss some Ident descriptors"
+	::= 80
+
+hAlternative2MissSomeIdentDescriptors TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative 2 miss some Ident descriptors"
+	::= 81
+
+hAlternative3MissSomeIdentDescriptors TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative 3 miss some Ident descriptors"
+	::= 82
+
+hAlternative4MissSomeIdentDescriptors TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative 4 miss some Ident descriptors"
+	::= 83
+
+hAlternative5MissSomeIdentDescriptors TRAP-TYPE
+	ENTERPRISE hServiceOut
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Alternative 5 miss some Ident descriptors"
+	::= 84
+
+hPool	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 35 }
+hReservedBRIsOverbooked TRAP-TYPE
+	ENTERPRISE hPool
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Reserved BR is overbooked"
+	::= 1
+
+hLicenseMissingForPool TRAP-TYPE
+	ENTERPRISE hPool
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"License Missing For Pool"
+	::= 2
+
+hRefService	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 36 }
+hRemapRangeOverflow TRAP-TYPE
+	ENTERPRISE hRefService
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Remap Range Overflow"
+	::= 11
+
+hInputServiceMissing TRAP-TYPE
+	ENTERPRISE hRefService
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Input Service Missing"
+	::= 12
+
+hPIDFromInputRSSIsMissing TRAP-TYPE
+	ENTERPRISE hRefService
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"PID From Input RSS Is Missing"
+	::= 13
+
+hDsr	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 37 }
+hNationalInputSyncLoss TRAP-TYPE
+	ENTERPRISE hDsr
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"National Input Sync Loss"
+	::= 1
+
+hNationalInputCCErrors TRAP-TYPE
+	ENTERPRISE hDsr
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"National Input CC Errors"
+	::= 2
+
+hRegionalInputSyncLoss TRAP-TYPE
+	ENTERPRISE hDsr
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Regional Input Sync Loss"
+	::= 3
+
+hRegionalInputCCErrors TRAP-TYPE
+	ENTERPRISE hDsr
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Regional Input CC Errors"
+	::= 4
+
+hMIPPIDIsMissingOnNationalInput TRAP-TYPE
+	ENTERPRISE hDsr
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"MIP PID Is Missing On National Input"
+	::= 5
+
+hProViewsDSRModeIsOff TRAP-TYPE
+	ENTERPRISE hDsr
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"ProViews DSR Mode Is Off"
+	::= 6
+
+hLicenseManager	OBJECT IDENTIFIER ::= { prostreamAlarmTraps 38 }
+hReserved TRAP-TYPE
+	ENTERPRISE hLicenseManager
+	VARIABLES   {
+		trapAlarmID,
+		trapPhysicalIndex,
+		trapSeverity,
+		trapInfoString,
+		trapAssertTime,
+		trapAlarmState
+	}
+	DESCRIPTION
+		"Reserved"
+	::= 11
+
+END
