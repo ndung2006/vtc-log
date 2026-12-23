@@ -12,9 +12,10 @@ def walk(oid):
     out=subprocess.run(["snmpwalk","-v2c","-c",COMMUNITY,"-t","3","-r","1","-Oqn",HOST,oid],capture_output=True,text=True,timeout=30)
     d={}
     for line in out.stdout.splitlines():
-        if "=" not in line: continue
-        left,right=line.split("=",1); idx=left.strip().rsplit(".",1)[-1]
-        d[idx]=right.strip().strip('"')
+        parts=line.split(None,1)
+        if len(parts)<2: continue
+        idx=parts[0].rsplit(".",1)[-1]
+        d[idx]=parts[1].strip().strip('"')
     return d
 def main():
     if not COMMUNITY:
