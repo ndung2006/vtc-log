@@ -9,6 +9,12 @@ obj=call("GET","/api/saved_objects/index-pattern/wazuh-archives")
 attrs=obj["attributes"]; fields=json.loads(attrs.get("fields","[]"))
 for name,src in [("data.switch.in_mbps_num","data.switch.in_mbps"),("data.switch.out_mbps_num","data.switch.out_mbps")]:
     fields=[f for f in fields if f.get("name")!=name]
-    fields.append({"name":name,"type":"number","count":0,"scripted":True,"searchable":True,"aggregatable":True,"readFromDocValues":False,"script":{"lang":"painless","source":f"if (doc['{src}.keyword'].size()==0) return 0; return Double.parseDouble(doc['{src}.keyword'].value);"}})
+    # Index cu: in_mbps la text+keyword. Index moi (template float): khong co .keyword.
+    # Script phai xu ly ca hai, neu khong panel loi/rong khi index qua ngay (00:00 UTC).
+    painless=(f"if (doc.containsKey('{src}.keyword') && doc['{src}.keyword'].size()>0) "
+              f"return Double.parseDouble(doc['{src}.keyword'].value); "
+              f"if (doc.containsKey('{src}') && doc['{src}'].size()>0) "
+              f"return doc['{src}'].value; return 0;")
+    fields.append({"name":name,"type":"number","count":0,"scripted":True,"searchable":True,"aggregatable":True,"readFromDocValues":False,"script":{"lang":"painless","source":painless}})
 attrs["fields"]=json.dumps(fields)
 print(call("PUT","/api/saved_objects/index-pattern/wazuh-archives?overwrite=true",{"attributes":attrs}).get("id"))
