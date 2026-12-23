@@ -4,3 +4,4 @@
 # Watchdog luat 11/12 moi 5 phut: nguon im lang + o day, bao qua alert-relay.
 */5 * * * * python3 /opt/vtc-log/scripts/watchdog.py --inventory /opt/vtc-log/inventory/thiet-bi.csv --raw-dir /raw --state-file /manifest/watchdog-state.json --paths /raw,/index --relay-url http://alert-relay:8080/alert >> /manifest/watchdog.log 2>&1
 */5 * * * * python3 /opt/vtc-log/scripts/proview-poll.py >> /manifest/proview-poll.log 2>&1
+* * * * * python3 /opt/vtc-log/scripts/net-poll.py >> /manifest/net-poll.log 2>&1
