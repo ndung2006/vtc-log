@@ -2,7 +2,7 @@
 # ALPINE_VERSION lấy từ .env, kiểm chứng tag thật trước khi deploy.
 ARG ALPINE_VERSION
 FROM alpine:${ALPINE_VERSION}
-RUN apk add --no-cache net-snmp net-snmp-mibs python3
+RUN apk add --no-cache net-snmp python3
 COPY trap-handler.py /usr/local/bin/trap-handler.py
 RUN chmod +x /usr/local/bin/trap-handler.py
 # Cau hinh bake vao image: ban Coolify khong bind-mount file don le
