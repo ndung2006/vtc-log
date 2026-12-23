@@ -234,6 +234,16 @@ SUBSYSTEMS = [
         ("sw99-count", metric_vis("Mau poll bang thong",
          "data.switch.host: 192.168.20.99")),
     ]),
+    ("vtc-firewall-bw", "VTC Firewall - Bang thong", [
+        ("fw-bw-in", avg_terms_vis("Vao trung binh Mbps theo cong",
+         "data.switch.in_mbps", "data.switch.if",
+         "data.switch.host: 192.168.90.1")),
+        ("fw-bw-out", avg_terms_vis("Ra trung binh Mbps theo cong",
+         "data.switch.out_mbps", "data.switch.if",
+         "data.switch.host: 192.168.90.1")),
+        ("fw-count", metric_vis("Mau poll bang thong firewall",
+         "data.switch.host: 192.168.90.1")),
+    ]),
     ("vtc-he-thong", "VTC Suc khoe he thong log", [
         ("sys-decoder", terms_vis("Su kien theo decoder", "decoder.name")),
         ("sys-nodevice", metric_vis("Syslog khong tach duoc device_id",
