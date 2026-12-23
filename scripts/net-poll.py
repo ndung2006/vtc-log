@@ -29,7 +29,7 @@ def poll_host(HOST):
     now=time.time(); cur={"t":now,"in":cin,"out":cout}
     lines=[]
     for idx,name in sorted(names.items(),key=lambda x:int(x[0])):
-        if oper.get(idx) not in ("1","up") or not name.startswith("Gi"): continue
+        if oper.get(idx) not in ("1","up") or name.startswith(("VLAN","Nu","ha","ssl")): continue
         line=f"NET_POLL host={HOST} if={name} idx={idx}"
         dt=now-prev.get("t",0)
         if 20<=dt<=300 and idx in prev.get("in",{}) and idx in prev.get("out",{}):
@@ -44,10 +44,10 @@ def poll_host(HOST):
         for line in lines: s.sendto(line.encode(),(host,int(port)))
     except Exception: pass
     return 0
-if __name__=="__main__": sys.exit(main())
-
 def main():
     rc=0
     for h in HOSTS:
         rc=poll_host(h) or rc
     return rc
+
+if __name__=="__main__": sys.exit(main())
