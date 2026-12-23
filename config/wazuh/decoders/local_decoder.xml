@@ -110,3 +110,8 @@
   <regex type="pcre2">VTC1 device_id=(\S+) source_ip=(\S+) received_at=(\S+) \| NET_POLL host=(\S+) if=(\S+) idx=(\d+) in_mbps=([0-9.]+) out_mbps=([0-9.]+)</regex>
   <order>vtc.device_id, vtc.source_ip, vtc.received_at, switch.host, switch.if, switch.idx, switch.in_mbps, switch.out_mbps</order>
 </decoder>
+<decoder name="vtc-metric">
+  <prematch type="pcre2">VTC_METRIC</prematch>
+  <regex type="pcre2">VTC_METRIC cpu_pct=([0-9.]+) mem_pct=([0-9.]+) disk_pct=([0-9.]+) load1=([0-9.]+)</regex>
+  <order>metric.cpu_pct, metric.mem_pct, metric.disk_pct, metric.load1</order>
+</decoder>
