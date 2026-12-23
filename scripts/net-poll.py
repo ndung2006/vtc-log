@@ -29,7 +29,7 @@ def main():
     now=time.time(); cur={"t":now,"in":cin,"out":cout}
     lines=[]
     for idx,name in sorted(names.items(),key=lambda x:int(x[0])):
-        if oper.get(idx)!="1" or not name.startswith("Gi"): continue
+        if oper.get(idx) not in ("1","up") or not name.startswith("Gi"): continue
         line=f"NET_POLL host={HOST} if={name} idx={idx}"
         dt=now-prev.get("t",0)
         if 20<=dt<=300 and idx in prev.get("in",{}) and idx in prev.get("out",{}):
