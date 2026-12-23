@@ -12,7 +12,7 @@ for name,src in [("data.switch.in_mbps_num","data.switch.in_mbps"),("data.switch
     # Index cu: in_mbps la text+keyword. Index moi (template float): khong co .keyword.
     # Script phai xu ly ca hai, neu khong panel loi/rong khi index qua ngay (00:00 UTC).
     painless=(f"if (doc.containsKey('{src}.keyword') && doc['{src}.keyword'].size()>0) "
-              f"double v = Double.parseDouble(doc['{src}.keyword'].value); return v; "
+              f"{{ double v = Double.parseDouble(doc['{src}.keyword'].value); return v; }} "
               f"if (doc.containsKey('{src}') && doc['{src}'].size()>0) "
               f"return doc['{src}'].value; return 0;")
     fields.append({"name":name,"type":"number","count":0,"scripted":True,"searchable":True,"aggregatable":True,"readFromDocValues":False,"script":{"lang":"painless","source":painless}})
