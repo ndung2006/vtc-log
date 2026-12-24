@@ -27,13 +27,15 @@
   <rule id="100100" level="3">
     <decoded_as>vtc-fortigate</decoded_as>
     <description>VTC FortiGate event: $(fortigate.logdesc)</description>
-    <group>vtc_fortigate,</group>
+    <group>vtc_fortigate,
+</group>
   </rule>
 
   <rule id="100101" level="3">
     <decoded_as>vtc-openvpn</decoded_as>
     <description>VTC OpenVPN event: user $(dstuser) tu $(srcip) ket qua $(openvpn.result)</description>
-    <group>vtc_openvpn,</group>
+    <group>vtc_openvpn,
+</group>
   </rule>
 
   <!-- ===== 1. Đăng nhập sai liên tiếp: >=5 lần / 5 phút (Cao) ===== -->
@@ -42,7 +44,8 @@
     <match>Admin login failed</match>
     <same_srcip />
     <description>VTC [1] Dang nhap sai lien tiep tren FortiGate tu $(srcip)</description>
-    <group>vtc_rule01,authentication_failures,</group>
+    <group>vtc_rule01,authentication_failures,
+</group>
   </rule>
 
   <rule id="100002" level="10" frequency="5" timeframe="300">
@@ -50,7 +53,8 @@
     <match>authentication_failed</match>
     <same_srcip />
     <description>VTC [1] Dang nhap VPN sai lien tiep: user $(dstuser) tu $(srcip)</description>
-    <group>vtc_rule01,authentication_failures,</group>
+    <group>vtc_rule01,authentication_failures,
+</group>
   </rule>
   <!-- Windows/NMX/Linux: dùng rule có sẵn nhóm authentication_failed của Wazuh,
        thêm luật tương quan frequency=5 timeframe=300 bám rule đó ở GĐ1
@@ -64,7 +68,8 @@
     <if_sid>100100</if_sid>
     <match>Admin login successful</match>
     <description>VTC [2] Dang nhap quan tri thanh cong FortiGate: $(dstuser) tu $(srcip) (relay loc gio 22:00-06:00)</description>
-    <group>vtc_rule02,</group>
+    <group>vtc_rule02,
+</group>
   </rule>
   <!-- Mở rộng cho OpenVPN/NMX/CA/MSSQL khi có decoder/agent tương ứng. -->
 
@@ -76,7 +81,8 @@
     <if_sid>100101</if_sid>
     <match>authentication_success</match>
     <description>VTC [3] Dang nhap VPN thanh cong: $(dstuser) tu $(srcip) (relay doi chieu IP la/nuoc ngoai)</description>
-    <group>vtc_rule03,</group>
+    <group>vtc_rule03,
+</group>
   </rule>
 
   <!-- ===== 4. Tài khoản dùng chung / quản trị mặc định đăng nhập (Trung bình) ===== -->
@@ -86,7 +92,8 @@
     <if_sid>100100,100101</if_sid>
     <user type="pcre2">^(admin|root|vanhanh|operator|user)$</user>
     <description>VTC [4] Tai khoan dung chung/mac dinh dang nhap: $(dstuser) tu $(srcip)</description>
-    <group>vtc_rule04,</group>
+    <group>vtc_rule04,
+</group>
   </rule>
 
   <!-- ===== 5. Đổi cấu hình Mux/StatMux, CA, điều chế, tần số, công suất UPC (Cao) ===== -->
@@ -96,7 +103,8 @@
     <field name="vtc.device_id" type="pcre2">^(headend|ca-system|uplink)$</field>
     <match>config|configuration changed|parameter set|frequency|power level</match>
     <description>VTC [5] Doi cau hinh thiet bi phat song/CA/uplink: $(vtc.device_id)</description>
-    <group>vtc_rule05,</group>
+    <group>vtc_rule05,
+</group>
   </rule>
 
   <!-- ===== 6. Kết nối ra bị chặn tới máy chủ độc hại — F-DDH BOX, FortiGate (Khẩn) ===== -->
@@ -104,7 +112,8 @@
     <field name="vtc.device_id" type="pcre2">^(f-ddh-box|fortigate-100d)$</field>
     <regex type="pcre2">malicious|blacklist|blocked.*threat|threat.*blocked</regex>
     <description>VTC [6] Ket noi ra bi chan toi may chu doc hai: $(vtc.device_id)</description>
-    <group>vtc_rule06,</group>
+    <group>vtc_rule06,
+</group>
   </rule>
 
   <!-- ===== 7. Tạo/xóa/đổi quyền tài khoản — Windows, Linux, FortiGate (Cao) ===== -->
@@ -114,7 +123,8 @@
     <if_sid>100100</if_sid>
     <match>user added|user deleted|admin user|password changed</match>
     <description>VTC [7] Tao/xoa/doi quyen tai khoan tren FortiGate: $(fortigate.logdesc)</description>
-    <group>vtc_rule07,</group>
+    <group>vtc_rule07,
+</group>
   </rule>
 
   <!-- ===== 8. Đổi luật tường lửa FortiGate (Cao) ===== -->
@@ -122,7 +132,8 @@
     <if_sid>100100</if_sid>
     <match>policy added|policy edited|policy deleted|firewall policy</match>
     <description>VTC [8] Doi luat tuong lua FortiGate: $(fortigate.logdesc)</description>
-    <group>vtc_rule08,</group>
+    <group>vtc_rule08,
+</group>
   </rule>
 
   <!-- ===== 9. Xóa log / dừng dịch vụ ghi log (Khẩn) ===== -->
@@ -132,7 +143,8 @@
   <rule id="100010" level="14">
     <field name="win.system.eventID" type="pcre2">^(1102|104)$</field>
     <description>VTC [9] Xoa log tren may Windows (Event $(win.system.eventID))</description>
-    <group>vtc_rule09,</group>
+    <group>vtc_rule09,
+</group>
   </rule>
 
   <!-- ===== 10. Phát hiện mã độc Symantec SEPM (Cao) ===== -->
@@ -140,7 +152,8 @@
     <field name="vtc.device_id" type="pcre2">^symantec-sepm$</field>
     <match>virus|malware|trojan|infected</match>
     <description>VTC [10] Symantec SEPM phat hien ma doc</description>
-    <group>vtc_rule10,</group>
+    <group>vtc_rule10,
+</group>
   </rule>
 
   <!-- ===== 11. Nguồn log im lặng (Trung bình) — KHÔNG phải rule Wazuh =====
@@ -153,4 +166,22 @@
        node-exporter + kiểm tra dung lượng /data/raw, /data/index trong container
        integrity (cron), gửi qua alert-relay. Ngưỡng 80% cảnh báo, 90% nâng mức. -->
 
+
+
+  <rule id="100020" level="13">
+    <match>scCmnGoingToReboot</match>
+    <description>VTC Headend sap khoi dong lai</description>
+    <group>vtc_headend,</group>
+  </rule>
+  <rule id="100021" level="10">
+    <match>scCmnAlarmOn</match>
+    <regex type="pcre2">scCmnRaisedAlarmsSeverity (major|critical)</regex>
+    <description>VTC Headend alarm $(headend.severity): $(headend.description)</description>
+    <group>vtc_headend,</group>
+  </rule>
+  <rule id="100022" level="5">
+    <match>scCmnAlarmOn</match>
+    <description>VTC Headend alarm thap: $(headend.description)</description>
+    <group>vtc_headend,</group>
+  </rule>
 </group>
