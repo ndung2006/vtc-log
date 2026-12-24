@@ -174,7 +174,7 @@ SUBSYSTEMS = [
     ("vtc-an-ninh-mang", "VTC An ninh mạng (FortiGate)", [
         ("net-action", terms_vis("Hành động FortiGate", "data.action",
          "data.vtc.device_id: fortigate-100d")),
-        ("net-srcip", terms_vis("IP nguồn nhiều nhất", "data.srcip",
+        ("net-srcip", terms_vis("IP nguồn nhiều nhất", "data.srcip.keyword",
          "data.vtc.device_id: fortigate-100d")),
         ("net-dstport", terms_vis("Cổng đích nhiều nhất", "data.dstport",
          "data.vtc.device_id: fortigate-100d")),
