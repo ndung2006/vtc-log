@@ -199,6 +199,10 @@ SUBSYSTEMS = [
          "data.vtc.device_id: headend")),
         ("bc-count", metric_vis("Tổng trap headend",
          "data.vtc.device_id: headend")),
+        ("bc-severity", terms_vis("Alarm theo mức độ",
+         "data.headend.severity.keyword", "data.vtc.device_id: headend")),
+        ("bc-desc", terms_vis("Alarm nhiều nhất",
+         "data.headend.description.keyword", "data.vtc.device_id: headend")),
     ]),
     ("vtc-uplink", "VTC Uplink", [
         ("up-host", terms_vis("Trap/log theo thiết bị uplink", "data.headend.host.keyword",
