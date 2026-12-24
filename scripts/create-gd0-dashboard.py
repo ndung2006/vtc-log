@@ -172,11 +172,11 @@ def avg_terms_vis(title, avg_field, terms_field, query=""):
 
 SUBSYSTEMS = [
     ("vtc-an-ninh-mang", "VTC An ninh mạng (FortiGate)", [
-        ("net-action", terms_vis("Hành động FortiGate", "data.action",
+        ("net-action", terms_vis("Hành động FortiGate", "data.action.keyword",
          "data.vtc.device_id: fortigate-100d")),
         ("net-srcip", terms_vis("IP nguồn nhiều nhất", "data.srcip.keyword",
          "data.vtc.device_id: fortigate-100d")),
-        ("net-dstport", terms_vis("Cổng đích nhiều nhất", "data.dstport",
+        ("net-dstport", terms_vis("Cổng đích nhiều nhất", "data.dstport.keyword",
          "data.vtc.device_id: fortigate-100d")),
         ("net-login-fail", metric_vis("Đăng nhập thất bại",
          'rule.groups: authentication_failed')),
