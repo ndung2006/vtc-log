@@ -61,7 +61,7 @@ COUNT = {"id": "1", "enabled": True, "type": "count", "schema": "metric",
          "params": {}}
 DEVICE_TERMS = {"id": "3", "enabled": True, "type": "terms",
                 "schema": "group",
-                "params": {"field": "data.vtc.device_id", "size": 10,
+                "params": {"field": "data.vtc.device_id.keyword", "size": 10,
                            "order": "desc", "orderBy": "1"}}
 VIZ = [
     ("gd0-eps-theo-nguon", vis("GĐ0 sự kiện/giờ theo thiết bị", "histogram", [
@@ -73,7 +73,7 @@ VIZ = [
     ("gd0-theo-device", vis("GĐ0 sự kiện theo thiết bị", "pie", [
         COUNT,
         {"id": "2", "enabled": True, "type": "terms", "schema": "segment",
-         "params": {"field": "data.vtc.device_id", "size": 10,
+         "params": {"field": "data.vtc.device_id.keyword", "size": 10,
                     "order": "desc", "orderBy": "1"}}],
         query="data.vtc.device_id: *")),
     ("gd0-theo-agent", vis("GĐ0 sự kiện theo agent (trừ manager)", "pie", [
@@ -88,7 +88,7 @@ VIZ = [
          "schema": "segment", "params": {"field": "@timestamp",
          "interval": "d", "min_doc_count": 0}},
         {"id": "3", "enabled": True, "type": "terms", "schema": "segment",
-         "params": {"field": "data.vtc.device_id", "size": 10,
+         "params": {"field": "data.vtc.device_id.keyword", "size": 10,
                     "order": "desc", "orderBy": "1"}}],
         query="data.vtc.device_id: *")),
     ("gd0-syslog-khong-device",
