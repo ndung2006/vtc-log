@@ -79,7 +79,7 @@ VIZ = [
     ("gd0-theo-agent", vis("GĐ0 sự kiện theo agent (trừ manager)", "pie", [
         COUNT,
         {"id": "2", "enabled": True, "type": "terms", "schema": "segment",
-         "params": {"field": "agent.name", "size": 10,
+         "params": {"field": "agent.name.keyword", "size": 10,
                     "order": "desc", "orderBy": "1"}}],
         query="not agent.name: wazuh.manager")),
     ("gd0-moi-ngay-device", vis("GĐ0 sự kiện mỗi ngày theo thiết bị", "table", [
@@ -182,30 +182,30 @@ SUBSYSTEMS = [
          'rule.groups: authentication_failed')),
     ]),
     ("vtc-xac-thuc", "VTC Xác thực và tài khoản", [
-        ("auth-user", terms_vis("Tài khoản bị thử nhiều nhất", "data.dstuser")),
-        ("auth-rule", terms_vis("Sự kiện xác thực", "rule.description",
+        ("auth-user", terms_vis("Tài khoản bị thử nhiều nhất", "data.dstuser.keyword")),
+        ("auth-rule", terms_vis("Sự kiện xác thực", "rule.description.keyword",
          'rule.groups: authentication_failed or rule.groups: authentication_success')),
     ]),
     ("vtc-endpoint", "VTC Endpoint (agent máy chủ)", [
-        ("ep-agent", terms_vis("Sự kiện theo agent", "agent.name",
+        ("ep-agent", terms_vis("Sự kiện theo agent", "agent.name.keyword",
          "not agent.name: wazuh.manager")),
         ("ep-rule", terms_vis("Cảnh báo endpoint nhiều nhất",
-         "rule.description", "not agent.name: wazuh.manager")),
+         "rule.description.keyword", "not agent.name: wazuh.manager")),
         ("ep-level", terms_vis("Mức cảnh báo", "rule.level",
          "not agent.name: wazuh.manager")),
     ]),
     ("vtc-headend", "VTC Headend", [
-        ("bc-host", terms_vis("Trap theo máy ProView", "data.headend.host",
+        ("bc-host", terms_vis("Trap theo máy ProView", "data.headend.host.keyword",
          "data.vtc.device_id: headend")),
         ("bc-count", metric_vis("Tổng trap headend",
          "data.vtc.device_id: headend")),
     ]),
     ("vtc-uplink", "VTC Uplink", [
-        ("up-host", terms_vis("Trap/log theo thiết bị uplink", "data.headend.host",
+        ("up-host", terms_vis("Trap/log theo thiết bị uplink", "data.headend.host.keyword",
          "data.vtc.device_id: uplink")),
         ("up-count", metric_vis("Tổng sự kiện uplink",
          "data.vtc.device_id: uplink")),
-        ("up-decoder", terms_vis("Sự kiện uplink theo decoder", "decoder.name",
+        ("up-decoder", terms_vis("Sự kiện uplink theo decoder", "decoder.name.keyword",
          "data.vtc.device_id: uplink")),
     ]),
     ("vtc-switch", "VTC Switch (Cisco)", [
@@ -221,7 +221,7 @@ SUBSYSTEMS = [
         ("sw-bw-out", avg_terms_vis("Băng thông ra trung bình Mbps theo cổng",
          "data.switch.out_mbps", "data.switch.if.keyword",
          "data.vtc.device_id: cisco-network")),
-        ("sw-decoder", terms_vis("Log switch theo decoder", "decoder.name",
+        ("sw-decoder", terms_vis("Log switch theo decoder", "decoder.name.keyword",
          "data.vtc.device_id: cisco-network")),
     ]),
     ("vtc-switch-99-bw", "VTC Switch .99 - Băng thông", [
@@ -245,11 +245,11 @@ SUBSYSTEMS = [
          "data.switch.host: 192.168.90.1")),
     ]),
     ("vtc-he-thong", "VTC Sức khỏe hệ thống log", [
-        ("sys-decoder", terms_vis("Sự kiện theo decoder", "decoder.name")),
+        ("sys-decoder", terms_vis("Sự kiện theo decoder", "decoder.name.keyword")),
         ("sys-nodevice", metric_vis("Syslog không tách được device_id",
          "agent.name: wazuh.manager and not data.vtc.device_id: *")),
         ("sys-device", terms_vis("Sự kiện theo thiết bị",
-         "data.vtc.device_id", "data.vtc.device_id: *")),
+         "data.vtc.device_id.keyword", "data.vtc.device_id: *")),
     ]),
 ]
 
