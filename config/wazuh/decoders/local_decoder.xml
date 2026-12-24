@@ -62,6 +62,14 @@
   <order>srcip, user, openvpn.result</order>
 </decoder>
 
+<decoder name="vtc-headend-alarm">
+  <parent>vtc-envelope</parent>
+  <use_own_name>true</use_own_name>
+  <prematch type="pcre2">scCmnRaisedAlarmsSeverity</prematch>
+  <regex type="pcre2">VTC1 device_id=(\S+) source_ip=(\S+) received_at=(\S+) \| SNMPTRAP host=(\S+).*scCmnRaisedAlarmsBriefDescription\s+"([^"]+)".*scCmnRaisedAlarmsSeverity\s+(\S+)$</regex>
+  <order>vtc.device_id, vtc.source_ip, vtc.received_at, headend.host, headend.description, headend.severity</order>
+</decoder>
+
 <decoder name="vtc-headend">
   <parent>vtc-envelope</parent>
   <use_own_name>true</use_own_name>
@@ -70,13 +78,6 @@
   <order>vtc.device_id, vtc.source_ip, vtc.received_at, headend.host</order>
 </decoder>
 
-<decoder name="vtc-headend-alarm">
-  <parent>vtc-envelope</parent>
-  <use_own_name>true</use_own_name>
-  <prematch type="pcre2">scCmnRaisedAlarmsSeverity</prematch>
-  <regex type="pcre2">VTC1 device_id=(\S+) source_ip=(\S+) received_at=(\S+) \| SNMPTRAP host=(\S+).*scCmnRaisedAlarmsBriefDescription\s+"([^"]+)".*scCmnRaisedAlarmsSeverity\s+(\S+)$</regex>
-  <order>vtc.device_id, vtc.source_ip, vtc.received_at, headend.host, headend.description, headend.severity</order>
-</decoder>
 
 <!-- Decoder FortiGate co san cua Wazuh thang prematch truoc vtc-envelope
      (kiem chung 21/12/2026: decoder fortigate-firewall-v5, data khong co
